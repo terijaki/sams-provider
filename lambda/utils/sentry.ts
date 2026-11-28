@@ -8,8 +8,7 @@ Sentry.init({
   dsn: sentryDsn || undefined,
   environment: sentryEnvironment,
   enabled: Boolean(sentryDsn),
-  tracesSampleRate: 0.2,
-  integrations: [Sentry.captureConsoleIntegration({ levels: ["error"] })],
+  ...(sentryDsn ? { tracesSampleRate: 0.2 } : {}),
 });
 
 export const SENTRY_CAPTURE_TIMEOUT_WARNING = true as const;

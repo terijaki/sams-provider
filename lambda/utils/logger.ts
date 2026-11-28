@@ -34,6 +34,7 @@ function writeLog(
   context?: LambdaLogContext,
 ): void {
   const entry = {
+    timestamp: new Date().toISOString(),
     level,
     service: serviceName,
     message,

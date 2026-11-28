@@ -14,11 +14,13 @@ describe("createLambdaLogger", () => {
 
     expect(infoSpy).toHaveBeenCalledOnce();
     const payload = JSON.parse(String(infoSpy.mock.calls[0]?.[0])) as {
+      timestamp: string;
       level: string;
       service: string;
       message: string;
       clubsSynced: number;
     };
+    expect(payload.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(payload).toMatchObject({
       level: "info",
       service: "teams-sync",
