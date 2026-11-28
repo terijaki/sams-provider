@@ -1,4 +1,4 @@
-import dayjs from "dayjs";
+import { addMinutes, diffMinutes, matchWallClockToIso, parseIsoInstant } from "../date/wall-clock";
 import type { MatchRefreshPolicy } from "../config/schema";
 
 export const MatchRefreshState = {
@@ -97,7 +97,7 @@ export function planMatchRefresh(args: {
   now?: Date;
   policy: MatchRefreshPolicy;
 }): RefreshDecision[] {
-  const now = dayjs(args.now ?? new Date());
+  const now = args.now ?? new Date();
   const decisions: RefreshDecision[] = [];
   for (const block of args.blocks) {
     decisions.push(decideBlock({ block, now, policy: args.policy }));
@@ -137,12 +137,12 @@ export function rankingDueLeagueDecisions(
 
 function decideBlock(args: {
   block: MatchBlock;
-  now: dayjs.Dayjs;
+  now: Date;
   policy: MatchRefreshPolicy;
 }): RefreshDecision {
-  const start = dayjs(args.block.scheduledStart);
-  const hoursUntilStart = start.diff(args.now, "minute") / 60;
-  const hoursAfterStart = args.now.diff(start, "minute") / 60;
+  const start = parseIsoInstant(args.block.scheduledStart);
+  const hoursUntilStart = diffMinutes(start, args.now) / 60;
+  const hoursAfterStart = diffMinutes(args.now, start) / 60;
   const sequential = args.block.matchUuids.length > 1;
   const activeUntil = args.policy.activeWindowHoursAfterStart;
 
@@ -193,11 +193,11 @@ function decideBlock(args: {
     shouldRefreshRankings,
     pollIntervalMinutes,
     nextRefreshAfter: pollIntervalMinutes
-      ? args.now.add(pollIntervalMinutes, "minute").toISOString()
+      ? addMinutes(args.now, pollIntervalMinutes).toISOString()
       : null,
   };
 }
 
 function toIso(date: string, time: string): string {
-  return dayjs(`${date}T${time}:00`).toISOString();
+  return matchWallClockToIso(date, time);
 }

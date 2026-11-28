@@ -26,7 +26,6 @@ updates:
           - "@varlock/*"
           - "zod"
           - "@middy/*"
-          - "dayjs"
           - "sams-rest-v2"
       toolchain:
         patterns:

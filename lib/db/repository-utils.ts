@@ -1,8 +1,8 @@
-import dayjs from "dayjs";
+import { isoTimestampNow as wallClockIsoTimestampNow } from "@src/date/wall-clock";
 import { z } from "zod";
 
 export function isoTimestampNow(): string {
-  return dayjs().toISOString();
+  return wallClockIsoTimestampNow();
 }
 
 export function parseWithSchema<T>(schema: z.ZodType<T>, value: unknown, message: string): T {
