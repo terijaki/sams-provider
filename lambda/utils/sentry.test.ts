@@ -52,6 +52,19 @@ describe("lambda/utils/sentry", () => {
     });
   });
 
+  it("tags Sentry environment from CDK_ENVIRONMENT", async () => {
+    process.env.SENTRY_DSN = "https://example.ingest.sentry.io/1";
+    process.env.CDK_ENVIRONMENT = "dev";
+
+    await import("./sentry");
+
+    expect(init).toHaveBeenCalledWith(
+      expect.objectContaining({
+        environment: "dev",
+      }),
+    );
+  });
+
   it("delegates to Sentry.wrapHandler with captureTimeoutWarning enabled", async () => {
     process.env.SENTRY_DSN = "";
     const { SENTRY_CAPTURE_TIMEOUT_WARNING, wrapLambdaHandler } = await import("./sentry");
