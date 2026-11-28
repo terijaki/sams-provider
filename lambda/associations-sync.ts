@@ -1,18 +1,16 @@
-import { injectLambdaContext } from "@aws-lambda-powertools/logger/middleware";
-import { captureLambdaHandler } from "@aws-lambda-powertools/tracer/middleware";
 import { SSMClient } from "@aws-sdk/client-ssm";
-import middy from "@middy/core";
 import { loadProviderRuntimeConfig } from "@src/config/load";
 import { syncAssociationsFromSams } from "@src/sync/associations";
 import { getSamsClient } from "@utils/sams-client";
 import { createSamsRepositories } from "@lib/db/repositories/create-sams-repositories";
 import { parseLambdaEnv } from "./utils/env";
+import { wrapLambdaHandler } from "./utils/sentry";
 import { createDynamoDocClient, createLambdaResources } from "./utils/resources";
 import { SyncLambdaEnvironmentSchema } from "./types";
 
-const { logger, tracer } = createLambdaResources("associations-sync");
+const { logger } = createLambdaResources("associations-sync");
 const env = parseLambdaEnv(SyncLambdaEnvironmentSchema);
-const docClient = createDynamoDocClient(tracer);
+const docClient = createDynamoDocClient();
 const repos = createSamsRepositories(docClient, env.SAMS_TABLE_NAME);
 const ssm = new SSMClient({});
 
@@ -55,6 +53,4 @@ const lambdaHandler = async () => {
   }
 };
 
-export const handler = middy(lambdaHandler)
-  .use(injectLambdaContext(logger))
-  .use(captureLambdaHandler(tracer));
+export const handler = wrapLambdaHandler(lambdaHandler);

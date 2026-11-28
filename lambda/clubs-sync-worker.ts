@@ -1,9 +1,6 @@
-import { injectLambdaContext } from "@aws-lambda-powertools/logger/middleware";
-import { captureLambdaHandler } from "@aws-lambda-powertools/tracer/middleware";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { EventBridgeClient } from "@aws-sdk/client-eventbridge";
 import { SSMClient } from "@aws-sdk/client-ssm";
-import middy from "@middy/core";
 import { z } from "zod";
 import { loadProviderRuntimeConfig } from "@src/config/load";
 import { EventBridgePublisher } from "@src/events/eventbridge-publisher";
@@ -11,6 +8,7 @@ import { fetchLogoAndKey, syncAssociationClubs } from "@src/sync/clubs";
 import { getSamsClient } from "@utils/sams-client";
 import { createSamsRepositories } from "@lib/db/repositories/create-sams-repositories";
 import { parseLambdaEnv } from "./utils/env";
+import { wrapLambdaHandler } from "./utils/sentry";
 import { createDynamoDocClient, createLambdaResources } from "./utils/resources";
 import { ClubsSyncWorkerEnvironmentSchema } from "./types";
 
@@ -21,9 +19,9 @@ const ClubsSyncWorkerEventSchema = z.object({
   registeredClubUuids: z.array(z.string().min(1)).default([]),
 });
 
-const { logger, tracer } = createLambdaResources("clubs-sync-worker");
+const { logger } = createLambdaResources("clubs-sync-worker");
 const env = parseLambdaEnv(ClubsSyncWorkerEnvironmentSchema);
-const docClient = createDynamoDocClient(tracer);
+const docClient = createDynamoDocClient();
 const repos = createSamsRepositories(docClient, env.SAMS_TABLE_NAME);
 const s3 = new S3Client({});
 const ssm = new SSMClient({});
@@ -86,6 +84,4 @@ const lambdaHandler = async (event: unknown) => {
   }
 };
 
-export const handler = middy(lambdaHandler)
-  .use(injectLambdaContext(logger))
-  .use(captureLambdaHandler(tracer));
+export const handler = wrapLambdaHandler(lambdaHandler);

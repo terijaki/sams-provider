@@ -29,7 +29,7 @@ Instructions for AI coding agents working in this repository.
 - Dates: native `Date` via `src/date/wall-clock.ts` for SAMS Berlin-local date/time strings (currently interpreted as UTC for parity).
 - Prefer `for...of` over `.forEach`.
 - Never cast as `unknown` or `any`.
-- Secrets: Varlock only. Runtime Lambdas read `/sams-provider/sams/api-key` from SSM; do not bake the key into Lambda environment variables.
+- Secrets: Varlock only. Runtime Lambdas read `/sams-provider/sams/api-key` from SSM; do not bake the key into Lambda environment variables. Sentry uses the CDK-injected `SENTRY_DSN` Lambda environment variable (public client DSN from `utils/cdk-sentry.ts`; set `SENTRY_DSN=off` at synth time to disable locally).
 - Do not mention other club apps in code or comments.
 
 ## AWS accounts

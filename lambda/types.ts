@@ -8,7 +8,7 @@ const syncLambdaEnvironmentSchema = z.object({
   LOGO_PUBLIC_BASE_URL: requiredEnvString,
   EVENT_BUS_NAME: requiredEnvString,
   SSM_PREFIX: requiredEnvString,
-  POWERTOOLS_SERVICE_NAME: optionalEnvString,
+  SENTRY_DSN: optionalEnvString,
 });
 
 export const SyncLambdaEnvironmentSchema = syncLambdaEnvironmentSchema;
