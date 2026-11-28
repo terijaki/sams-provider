@@ -29,7 +29,7 @@ Instructions for AI coding agents working in this repository.
 - Dates: `dayjs`.
 - Prefer `for...of` over `.forEach`.
 - Never cast as `unknown` or `any`.
-- Secrets: Varlock only. Runtime Lambdas read `/sams-provider/sams/api-key` from SSM; do not bake the key into Lambda environment variables.
+- Secrets: Varlock only. Runtime Lambdas read `/sams-provider/sams/api-key` from SSM; do not bake the key into Lambda environment variables. Sentry uses the CDK-injected `SENTRY_DSN` Lambda environment variable (optional; observability is disabled when empty).
 - Do not mention other club apps in code or comments.
 
 ## AWS accounts

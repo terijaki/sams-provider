@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
-import { injectLambdaContext } from "@aws-lambda-powertools/logger/middleware";
-import { captureLambdaHandler } from "@aws-lambda-powertools/tracer/middleware";
 import { EventBridgeClient } from "@aws-sdk/client-eventbridge";
 import { SSMClient } from "@aws-sdk/client-ssm";
-import middy from "@middy/core";
 import { AWS } from "@project.config";
 import { loadProviderRuntimeConfig } from "@src/config/load";
 import { EventBridgePublisher } from "@src/events/eventbridge-publisher";
@@ -16,12 +13,13 @@ import {
 } from "@src/sync/clubs-coordinator";
 import { createSamsRepositories } from "@lib/db/repositories/create-sams-repositories";
 import { parseLambdaEnv } from "./utils/env";
+import { wrapLambdaHandler } from "./utils/sentry";
 import { createDynamoDocClient, createLambdaResources } from "./utils/resources";
 import { ClubsSyncCoordinatorEnvironmentSchema } from "./types";
 
-const { logger, tracer } = createLambdaResources("clubs-sync-coordinator");
+const { logger } = createLambdaResources("clubs-sync-coordinator");
 const env = parseLambdaEnv(ClubsSyncCoordinatorEnvironmentSchema);
-const docClient = createDynamoDocClient(tracer);
+const docClient = createDynamoDocClient();
 const repos = createSamsRepositories(docClient, env.SAMS_TABLE_NAME);
 const ssm = new SSMClient({});
 const eventBridge = new EventBridgeClient({});
@@ -105,6 +103,4 @@ const lambdaHandler = async () => {
   }
 };
 
-export const handler = middy(lambdaHandler)
-  .use(injectLambdaContext(logger))
-  .use(captureLambdaHandler(tracer));
+export const handler = wrapLambdaHandler(lambdaHandler);

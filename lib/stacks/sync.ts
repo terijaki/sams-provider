@@ -10,6 +10,7 @@ import type { Construct } from "constructs";
 import { samsApiKeyParameterPath, ssmPrefix } from "../../src/config/schema";
 import { buildLambdaFunctionName, SpNodejsFunction } from "../construct/sp-nodejs-function";
 import { computeResourceBranchSuffix } from "../db/env";
+import { cdkSentryDsn } from "../../utils/cdk-sentry";
 
 interface SyncStackProps extends cdk.StackProps {
   stackProps?: {
@@ -47,8 +48,7 @@ export class SyncStack extends cdk.Stack {
       LOGO_PUBLIC_BASE_URL: props.publicLogoBaseUrl,
       EVENT_BUS_NAME: props.eventBusName,
       SSM_PREFIX: prefix,
-      POWERTOOLS_SERVICE_NAME: "sams-provider",
-      POWERTOOLS_METRICS_NAMESPACE: "SamsProvider",
+      SENTRY_DSN: cdkSentryDsn(),
     };
 
     this.associationsSync = new SpNodejsFunction(this, "AssociationsSync", {
