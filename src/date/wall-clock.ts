@@ -83,8 +83,24 @@ function parseWallClockParts(date: string, time: string): WallClockParts | null 
   if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
     return null;
   }
+  if (!isValidCalendarDate(year, month, day)) {
+    return null;
+  }
 
   return { year, month, day, hours, minutes, seconds };
+}
+
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1) {
+    return false;
+  }
+  const utcMs = Date.UTC(year, month - 1, day);
+  const probe = new Date(utcMs);
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  );
 }
 
 /** Berlin local offset for a UTC instant: `Date.UTC(Berlin Y-M-D h:m:s) - utcMs`. */

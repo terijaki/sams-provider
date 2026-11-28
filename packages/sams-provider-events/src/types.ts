@@ -102,9 +102,13 @@ export interface MatchResult {
 export interface Match {
   /** Match UUID. */
   uuid: string;
-  /** Scheduled date (`YYYY-MM-DD`), when known. */
+  /**
+   * Match day as `YYYY-MM-DD` or `dd.MM.yyyy` (German local calendar date), stored verbatim from SAMS.
+   */
   date?: string | null;
-  /** Scheduled start time, when known. */
+  /**
+   * Scheduled start as `H:mm` or `HH:mm` (optional seconds): Europe/Berlin local wall clock, not UTC.
+   */
   time?: string | null;
   /** League UUID, when known. */
   leagueUuid?: string;

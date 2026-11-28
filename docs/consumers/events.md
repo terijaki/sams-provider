@@ -88,6 +88,8 @@ Every event shares this shape (`SamsEvent`):
 | `result`         | object?        | Winner, set/ball points, optional `sets[]` with per-set results                                               |
 | `hasResult`      | boolean        | Whether a final result exists                                                                                 |
 
+When the provider converts `date` and `time` to UTC for refresh and schedule windows, spring-forward gap times (for example `02:30` on the EU DST start Sunday) are pinned to the post-transition offset (CEST), and ambiguous fall-back overlap times are pinned to the second occurrence (CET).
+
 ---
 
 ## Published events

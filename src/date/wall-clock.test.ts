@@ -67,6 +67,18 @@ describe("Europe/Berlin match wall-clock", () => {
     expect(isInvalidDate(parseBerlinMatchWallClock("2026-08-27", "14:60"))).toBe(true);
   });
 
+  it.each([
+    ["2026-02-29", "12:00"],
+    ["2026-13-01", "12:00"],
+    ["2026-01-32", "12:00"],
+    ["31.02.2026", "12:00"],
+    ["32.01.2026", "12:00"],
+    ["00.00.2026", "12:00"],
+  ])("rejects impossible calendar date %s", (date, time) => {
+    expect(isInvalidDate(parseBerlinMatchWallClock(date, time))).toBe(true);
+    expect(() => berlinMatchWallClockToIso(date, time)).toThrow(RangeError);
+  });
+
   it("throws RangeError from berlinMatchWallClockToIso on invalid input", () => {
     expect(() => berlinMatchWallClockToIso("08-27-2026", "14:00")).toThrow(RangeError);
     expect(() => berlinMatchWallClockToIso("08-27-2026", "14:00")).toThrow(/Invalid time value/);
@@ -120,11 +132,15 @@ describe("Europe/Berlin match wall-clock", () => {
   it.each(["UTC", "America/New_York"] as const)(
     "is independent of host TZ when TZ=%s",
     (hostTz) => {
-      const result = spawnSync("bun", [TZ_SMOKE_SCRIPT], {
+      const bunExecutable = process.versions.bun ? process.execPath : "bun";
+      const result = spawnSync(bunExecutable, [TZ_SMOKE_SCRIPT], {
         env: { ...process.env, TZ: hostTz },
         encoding: "utf8",
       });
-      expect(result.status).toBe(0);
+      expect(
+        result.status,
+        result.stderr ? `stderr: ${result.stderr}` : `status ${result.status}`,
+      ).toBe(0);
     },
   );
 });

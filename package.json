@@ -19,7 +19,6 @@
   "type": "module",
   "scripts": {
     "test": "vp test",
-    "test:wall-clock-tz": "TZ=UTC bun src/date/wall-clock-tz-smoke.ts && TZ=America/New_York bun src/date/wall-clock-tz-smoke.ts",
     "lint": "vp lint",
     "check": "vp check --fix",
     "verify": "vp check --fix && vp test --reporter=minimal && vp run pack:events",
