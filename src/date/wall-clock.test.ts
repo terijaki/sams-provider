@@ -17,6 +17,9 @@ describe("wall-clock date helpers", () => {
     expect(parseMatchWallClock("2026-08-27", "14:00").toISOString()).toBe(
       "2026-08-27T14:00:00.000Z",
     );
+    expect(parseMatchWallClock("2026-08-27", "9:00").toISOString()).toBe(
+      "2026-08-27T09:00:00.000Z",
+    );
     expect(parseMatchWallClock("2026-08-27").toISOString()).toBe("2026-08-27T00:00:00.000Z");
     expect(parseMatchWallClock("2026-08-27", "14:00:30").toISOString()).toBe(
       "2026-08-27T14:00:30.000Z",
@@ -28,8 +31,13 @@ describe("wall-clock date helpers", () => {
       const parsed = parseMatchWallClock(date, "14:00");
       expect(isInvalidDate(parsed)).toBe(true);
     }
-    expect(isInvalidDate(parseMatchWallClock("2026-08-27", "9:00"))).toBe(true);
-    expect(matchWallClockToIso("08-27-2026", "14:00")).toBe("Invalid Date");
+    expect(isInvalidDate(parseMatchWallClock("2026-08-27", "25:00"))).toBe(true);
+    expect(isInvalidDate(parseMatchWallClock("2026-08-27", "14:60"))).toBe(true);
+  });
+
+  it("throws RangeError from matchWallClockToIso on invalid input", () => {
+    expect(() => matchWallClockToIso("08-27-2026", "14:00")).toThrow(RangeError);
+    expect(() => matchWallClockToIso("08-27-2026", "14:00")).toThrow(/Invalid time value/);
   });
 
   it("converts match wall clock to ISO", () => {

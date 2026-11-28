@@ -30,6 +30,10 @@ describe("match refresh planner", () => {
     expect(sequential?.matchUuids).toEqual(["m1", "m2"]);
   });
 
+  it("throws RangeError when building blocks with unparseable date/time", () => {
+    expect(() => buildMatchBlocks([{ ...baseMatch, date: "not-a-date" }])).toThrow(RangeError);
+  });
+
   it("does not throw when scheduled start is unparseable and leaves the block unpollable", () => {
     const blocks = [
       {

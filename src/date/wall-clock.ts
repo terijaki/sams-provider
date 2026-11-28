@@ -1,17 +1,17 @@
 /**
  * Date helpers for SAMS match scheduling and refresh timing.
  *
- * SAMS exposes match `date` (`YYYY-MM-DD`) and `time` (`HH:mm` or `HH:mm:ss`) without a time zone.
- * Historically we used dayjs, which treated `YYYY-MM-DDTHH:mm:00` as **local** wall time.
+ * SAMS exposes match `date` (`YYYY-MM-DD`) and `time` (`H:mm`, `HH:mm`, or `HH:mm:ss`) without a
+ * time zone. Historically we used dayjs, which treated combined strings as **local** wall time.
  * Lambdas run with `TZ=UTC`, so production behavior matches **UTC wall-clock** parsing.
  *
- * These helpers parse and combine date/time as UTC explicitly so tests and Lambdas agree
- * regardless of the host OS time zone. Invalid input yields an invalid `Date` (never throws),
- * matching dayjs: comparisons are false and minute diffs become NaN.
+ * `parseMatchWallClock` returns an invalid `Date` for bad input (never throws), matching dayjs
+ * comparisons and diffs. `matchWallClockToIso` throws `RangeError` on invalid input, matching
+ * dayjs `toISOString()` during `buildMatchBlocks`.
  */
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const TIME_PATTERN = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
+const TIME_PATTERN = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 
 const INVALID_DATE = new Date(Number.NaN);
 
@@ -42,23 +42,23 @@ export function parseMatchWallClock(date: string, time = "00:00"): Date {
   const hours = Number(timeMatch[1]);
   const minutes = Number(timeMatch[2]);
   const seconds = timeMatch[3] !== undefined ? Number(timeMatch[3]) : 0;
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+    return invalidDate();
+  }
   const parsed = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds, 0));
   return Number.isNaN(parsed.getTime()) ? invalidDate() : parsed;
 }
 
 export function matchWallClockToIso(date: string, time: string): string {
-  return toIsoString(parseMatchWallClock(date, time));
+  const parsed = parseMatchWallClock(date, time);
+  if (isInvalidDate(parsed)) {
+    throw new RangeError("Invalid time value");
+  }
+  return parsed.toISOString();
 }
 
 export function parseIsoInstant(iso: string): Date {
   return new Date(iso);
-}
-
-export function toIsoString(date: Date): string {
-  if (isInvalidDate(date)) {
-    return invalidDate().toString();
-  }
-  return date.toISOString();
 }
 
 export function addMinutes(date: Date, minutes: number): Date {
