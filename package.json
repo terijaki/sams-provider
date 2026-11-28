@@ -51,7 +51,6 @@
     "@aws-sdk/lib-dynamodb": "3.1156.0",
     "@sentry/aws-serverless": "^11.9.0",
     "@varlock/aws-secrets-plugin": "^1.2.5",
-    "dayjs": "^1.11.23",
     "dynamodb-toolbox": "^2.11.1",
     "sams-provider-events": "workspace:*",
     "sams-rest-v2": "^0.1.12",

@@ -24,7 +24,6 @@ updates:
           - "varlock"
           - "@varlock/*"
           - "zod"
-          - "dayjs"
           - "@sentry/*"
           - "sams-rest-v2"
       toolchain:

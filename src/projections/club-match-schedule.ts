@@ -1,5 +1,11 @@
-import dayjs from "dayjs";
 import type { SamsMatchInput, SamsClubInput } from "@lib/db/schemas";
+import {
+  addDaysUtc,
+  isAfter,
+  isBefore,
+  parseMatchWallClock,
+  subtractDaysUtc,
+} from "../date/wall-clock";
 import type { ClubSubscription } from "../config/schema";
 import { createEventEnvelope, SamsEventType, type SamsEvent } from "../events/schemas";
 import { publicLogoUrl } from "../logos/preserve";
@@ -19,12 +25,11 @@ export function isClubScheduleWindow(args: {
   if (!args.match.date) {
     return false;
   }
-  const now = dayjs(args.now ?? new Date());
-  const start = dayjs(`${args.match.date}T${args.match.time ?? "00:00"}:00`);
-  return (
-    !start.isBefore(now.subtract(SCHEDULE_LOOKBACK_DAYS, "day")) &&
-    !start.isAfter(now.add(SCHEDULE_LOOKAHEAD_DAYS, "day"))
-  );
+  const now = args.now ?? new Date();
+  const start = parseMatchWallClock(args.match.date, args.match.time ?? "00:00");
+  const windowStart = subtractDaysUtc(now, SCHEDULE_LOOKBACK_DAYS);
+  const windowEnd = addDaysUtc(now, SCHEDULE_LOOKAHEAD_DAYS);
+  return !isBefore(start, windowStart) && !isAfter(start, windowEnd);
 }
 
 export function selectStoredClubScheduleMatches(args: {
