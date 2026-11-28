@@ -1,6 +1,6 @@
 /**
  * Sentry DSN for sync Lambdas (`SENTRY_DSN` on the function). The value is a
- * public Sentry client key (same pattern as sister club repos), committed in
+ * public Sentry client key, committed in
  * `SAMS_PROVIDER_SENTRY_DSN`. CDK copies the result of `cdkSentryDsn()` into
  * each Lambda environment.
  *
