@@ -1,4 +1,9 @@
-import { addMinutes, diffMinutes, matchWallClockToIso, parseIsoInstant } from "../date/wall-clock";
+import {
+  addMinutes,
+  berlinMatchWallClockToIso,
+  diffMinutes,
+  parseIsoInstant,
+} from "../date/wall-clock";
 import type { MatchRefreshPolicy } from "../config/schema";
 
 export const MatchRefreshState = {
@@ -74,7 +79,7 @@ export function buildMatchBlocks(matches: PlannedMatch[]): MatchBlock[] {
       leagueUuid: first.leagueUuid,
       date: first.date,
       venueKey: first.locationUuid ?? "unknown",
-      scheduledStart: matchWallClockToIso(first.date, first.time ?? "00:00"),
+      scheduledStart: berlinMatchWallClockToIso(first.date, first.time ?? "00:00"),
       matchUuids: grouped.map((match) => match.uuid),
       sportsclubUuids,
       allHaveResults: grouped.every((match) => match.hasResult),

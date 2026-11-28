@@ -36,7 +36,7 @@
     },
     "packages/sams-provider-events": {
       "name": "sams-provider-events",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "dependencies": {
         "zod": "^4.6.7",
       },
