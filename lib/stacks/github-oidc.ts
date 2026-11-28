@@ -28,7 +28,6 @@ const GITHUB_ACTIONS_MANAGED_POLICIES = [
   "AmazonSSMFullAccess",
   "CloudWatchFullAccess",
   "AmazonSNSFullAccess",
-  "AWSXrayFullAccess",
   "AWSBudgetsActionsWithAWSResourceControlAccess",
 ] as const;
 

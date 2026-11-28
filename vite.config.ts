@@ -23,7 +23,6 @@ export default defineConfig({
     include: ["**/*.test.ts"],
     reporters: process.env.GITHUB_ACTIONS === "true" ? ["agent", "github-actions"] : ["agent"],
     env: {
-      POWERTOOLS_LOG_LEVEL: "SILENT",
       JSII_DEPRECATED: "quiet",
       VARLOCK_ENV: "test",
       CDK_ENVIRONMENT: "dev",
