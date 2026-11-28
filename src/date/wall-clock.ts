@@ -1,48 +1,64 @@
 /**
  * Date helpers for SAMS match scheduling and refresh timing.
  *
- * SAMS exposes match `date` (`YYYY-MM-DD`) and `time` (`HH:mm`) without a time zone.
+ * SAMS exposes match `date` (`YYYY-MM-DD`) and `time` (`HH:mm` or `HH:mm:ss`) without a time zone.
  * Historically we used dayjs, which treated `YYYY-MM-DDTHH:mm:00` as **local** wall time.
  * Lambdas run with `TZ=UTC`, so production behavior matches **UTC wall-clock** parsing.
  *
  * These helpers parse and combine date/time as UTC explicitly so tests and Lambdas agree
- * regardless of the host OS time zone.
+ * regardless of the host OS time zone. Invalid input yields an invalid `Date` (never throws),
+ * matching dayjs: comparisons are false and minute diffs become NaN.
  */
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const TIME_PATTERN = /^(\d{2}):(\d{2})$/;
+const TIME_PATTERN = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+const INVALID_DATE = new Date(Number.NaN);
 
 export function isoTimestampNow(): string {
   return new Date().toISOString();
 }
 
+function invalidDate(): Date {
+  return new Date(INVALID_DATE.getTime());
+}
+
+export function isInvalidDate(date: Date): boolean {
+  return Number.isNaN(date.getTime());
+}
+
 export function parseMatchWallClock(date: string, time = "00:00"): Date {
   const dateMatch = DATE_PATTERN.exec(date);
   if (!dateMatch) {
-    throw new Error(`Invalid match date: ${date}`);
+    return invalidDate();
   }
   const timeMatch = TIME_PATTERN.exec(time);
   if (!timeMatch) {
-    throw new Error(`Invalid match time: ${time}`);
+    return invalidDate();
   }
   const year = Number(dateMatch[1]);
   const month = Number(dateMatch[2]);
   const day = Number(dateMatch[3]);
   const hours = Number(timeMatch[1]);
   const minutes = Number(timeMatch[2]);
-  return new Date(Date.UTC(year, month - 1, day, hours, minutes, 0, 0));
+  const seconds = timeMatch[3] !== undefined ? Number(timeMatch[3]) : 0;
+  const parsed = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds, 0));
+  return Number.isNaN(parsed.getTime()) ? invalidDate() : parsed;
 }
 
 export function matchWallClockToIso(date: string, time: string): string {
-  return parseMatchWallClock(date, time).toISOString();
+  return toIsoString(parseMatchWallClock(date, time));
 }
 
 export function parseIsoInstant(iso: string): Date {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new Error(`Invalid ISO timestamp: ${iso}`);
+  return new Date(iso);
+}
+
+export function toIsoString(date: Date): string {
+  if (isInvalidDate(date)) {
+    return invalidDate().toString();
   }
-  return parsed;
+  return date.toISOString();
 }
 
 export function addMinutes(date: Date, minutes: number): Date {
@@ -59,8 +75,16 @@ export function subtractDaysUtc(date: Date, days: number): Date {
   return addDaysUtc(date, -days);
 }
 
+/** Minute difference `later - earlier`, truncated toward zero (dayjs `diff` parity). */
 export function diffMinutes(later: Date, earlier: Date): number {
-  return Math.floor((later.getTime() - earlier.getTime()) / 60_000);
+  const minutes = (later.getTime() - earlier.getTime()) / 60_000;
+  if (Number.isNaN(minutes)) {
+    return Number.NaN;
+  }
+  if (minutes === 0) {
+    return 0;
+  }
+  return Math.trunc(minutes);
 }
 
 export function isBefore(a: Date, b: Date): boolean {

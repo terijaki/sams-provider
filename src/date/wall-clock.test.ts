@@ -5,6 +5,7 @@ import {
   diffMinutes,
   isAfter,
   isBefore,
+  isInvalidDate,
   matchWallClockToIso,
   parseIsoInstant,
   parseMatchWallClock,
@@ -17,21 +18,28 @@ describe("wall-clock date helpers", () => {
       "2026-08-27T14:00:00.000Z",
     );
     expect(parseMatchWallClock("2026-08-27").toISOString()).toBe("2026-08-27T00:00:00.000Z");
+    expect(parseMatchWallClock("2026-08-27", "14:00:30").toISOString()).toBe(
+      "2026-08-27T14:00:30.000Z",
+    );
   });
 
-  it("rejects malformed date or time input", () => {
-    expect(() => parseMatchWallClock("08-27-2026", "14:00")).toThrow(/Invalid match date/);
-    expect(() => parseMatchWallClock("2026-08-27", "14:00:00")).toThrow(/Invalid match time/);
+  it("returns invalid dates for malformed SAMS input without throwing", () => {
+    for (const date of ["08-27-2026", "not-a-date"]) {
+      const parsed = parseMatchWallClock(date, "14:00");
+      expect(isInvalidDate(parsed)).toBe(true);
+    }
+    expect(isInvalidDate(parseMatchWallClock("2026-08-27", "9:00"))).toBe(true);
+    expect(matchWallClockToIso("08-27-2026", "14:00")).toBe("Invalid Date");
   });
 
   it("converts match wall clock to ISO", () => {
     expect(matchWallClockToIso("2026-09-10", "18:00")).toBe("2026-09-10T18:00:00.000Z");
   });
 
-  it("parses ISO instants used for scheduled starts", () => {
+  it("parses ISO instants without throwing on invalid values", () => {
     const instant = parseIsoInstant("2026-08-27T14:00:00.000Z");
     expect(instant.toISOString()).toBe("2026-08-27T14:00:00.000Z");
-    expect(() => parseIsoInstant("not-a-date")).toThrow(/Invalid ISO timestamp/);
+    expect(isInvalidDate(parseIsoInstant("not-a-date"))).toBe(true);
   });
 
   it("adds and subtracts whole UTC days across month boundaries", () => {
@@ -48,11 +56,28 @@ describe("wall-clock date helpers", () => {
     expect(diffMinutes(now, start)).toBe(30);
   });
 
+  it("truncates fractional minute diffs toward zero", () => {
+    const earlier = parseIsoInstant("2026-08-27T14:00:00.000Z");
+    const later = new Date(earlier.getTime() + 30.5 * 60_000);
+    expect(diffMinutes(later, earlier)).toBe(30);
+    expect(diffMinutes(earlier, later)).toBe(-30);
+    expect(Object.is(diffMinutes(earlier, earlier), -0)).toBe(false);
+  });
+
   it("compares instants with isBefore and isAfter", () => {
     const earlier = parseIsoInstant("2026-08-27T12:00:00.000Z");
     const later = parseIsoInstant("2026-08-27T14:00:00.000Z");
     expect(isBefore(earlier, later)).toBe(true);
     expect(isAfter(later, earlier)).toBe(true);
     expect(isBefore(later, earlier)).toBe(false);
+    const invalid = parseMatchWallClock("not-valid", "00:00");
+    expect(isBefore(invalid, earlier)).toBe(false);
+    expect(isAfter(invalid, earlier)).toBe(false);
+  });
+
+  it("propagates NaN through diffMinutes for invalid instants", () => {
+    const invalid = parseMatchWallClock("bad-date", "14:00");
+    const now = parseIsoInstant("2026-08-27T14:00:00.000Z");
+    expect(Number.isNaN(diffMinutes(invalid, now))).toBe(true);
   });
 });

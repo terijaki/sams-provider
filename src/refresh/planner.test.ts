@@ -30,6 +30,28 @@ describe("match refresh planner", () => {
     expect(sequential?.matchUuids).toEqual(["m1", "m2"]);
   });
 
+  it("does not throw when scheduled start is unparseable and leaves the block unpollable", () => {
+    const blocks = [
+      {
+        id: "bad|2026-08-27|venue|14:00",
+        leagueUuid: "league-1",
+        date: "2026-08-27",
+        venueKey: "venue-1",
+        scheduledStart: "Invalid Date",
+        matchUuids: ["m1"],
+        sportsclubUuids: ["club-1"],
+        allHaveResults: false,
+      },
+    ];
+    const [decision] = planMatchRefresh({
+      blocks,
+      now: new Date("2026-08-27T14:30:00.000Z"),
+      policy: DEFAULT_MATCH_REFRESH_POLICY,
+    });
+    expect(decision?.state).toBe(MatchRefreshState.scheduledFuture);
+    expect(decision?.shouldRefreshMatches).toBe(false);
+  });
+
   it("does not poll frequently when the match is more than 24h away", () => {
     const blocks = buildMatchBlocks([baseMatch]);
     const [decision] = planMatchRefresh({
