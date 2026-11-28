@@ -2,16 +2,33 @@
  * Date helpers for SAMS match scheduling and refresh timing.
  *
  * SAMS `date` / `time` values are German local wall clock (Europe/Berlin) with no time-zone offset.
- * We still combine them and store instants using `Date.UTC` (Z-suffixed ISO), which matches prior
- * dayjs behavior on Lambdas where `TZ=UTC` — not a real Berlin conversion (follow-up PR).
+ * `parseBerlinMatchWallClock` / `berlinMatchWallClockToIso` convert those components to a UTC instant
+ * using `Intl` (`Europe/Berlin`), independent of the host time zone.
  *
- * `parseMatchWallClock` returns an invalid `Date` for bad input (never throws), matching dayjs
- * comparisons and diffs. `matchWallClockToIso` throws `RangeError` on invalid input, matching
- * dayjs `toISOString()` during `buildMatchBlocks`.
+ * DST edge cases (documented in tests):
+ * - Spring-forward gap (e.g. 2026-03-29 02:30 local): pinned to the post-transition interpretation (03:30 CEST).
+ * - Fall-back overlap (e.g. 2026-10-25 02:30 local): pinned to the second occurrence (CET).
+ *
+ * `parseBerlinMatchWallClock` returns an invalid `Date` for bad input (never throws).
+ * `berlinMatchWallClockToIso` throws `RangeError` on invalid input.
  */
 
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DOT_DATE_PATTERN = /^(\d{2})\.(\d{2})\.(\d{4})$/;
 const TIME_PATTERN = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+
+const BERLIN_TIME_ZONE = "Europe/Berlin";
+
+const berlinZonedPartsFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: BERLIN_TIME_ZONE,
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
 
 const INVALID_DATE = new Date(Number.NaN);
 
@@ -27,30 +44,93 @@ export function isInvalidDate(date: Date): boolean {
   return Number.isNaN(date.getTime());
 }
 
-export function parseMatchWallClock(date: string, time = "00:00"): Date {
-  const dateMatch = DATE_PATTERN.exec(date);
-  if (!dateMatch) {
-    return invalidDate();
+type WallClockParts = {
+  year: number;
+  month: number;
+  day: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+};
+
+function parseWallClockParts(date: string, time: string): WallClockParts | null {
+  let year: number;
+  let month: number;
+  let day: number;
+
+  const isoDateMatch = ISO_DATE_PATTERN.exec(date);
+  if (isoDateMatch) {
+    year = Number(isoDateMatch[1]);
+    month = Number(isoDateMatch[2]);
+    day = Number(isoDateMatch[3]);
+  } else {
+    const dotDateMatch = DOT_DATE_PATTERN.exec(date);
+    if (!dotDateMatch) {
+      return null;
+    }
+    day = Number(dotDateMatch[1]);
+    month = Number(dotDateMatch[2]);
+    year = Number(dotDateMatch[3]);
   }
+
   const timeMatch = TIME_PATTERN.exec(time);
   if (!timeMatch) {
-    return invalidDate();
+    return null;
   }
-  const year = Number(dateMatch[1]);
-  const month = Number(dateMatch[2]);
-  const day = Number(dateMatch[3]);
   const hours = Number(timeMatch[1]);
   const minutes = Number(timeMatch[2]);
   const seconds = timeMatch[3] !== undefined ? Number(timeMatch[3]) : 0;
   if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+    return null;
+  }
+
+  return { year, month, day, hours, minutes, seconds };
+}
+
+/** Berlin local offset for a UTC instant: `Date.UTC(Berlin Y-M-D h:m:s) - utcMs`. */
+function berlinOffsetMs(utcMs: number): number {
+  const parts = berlinZonedPartsFormatter.formatToParts(new Date(utcMs));
+  const read = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((part) => part.type === type)?.value);
+  const berlinAsUtc = Date.UTC(
+    read("year"),
+    read("month") - 1,
+    read("day"),
+    read("hour"),
+    read("minute"),
+    read("second"),
+  );
+  return berlinAsUtc - utcMs;
+}
+
+/** Interpret Y-M-D h:m:s as Europe/Berlin wall clock and return the UTC epoch ms. */
+function berlinWallClockToUtcMs(parts: WallClockParts): number {
+  const naive = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hours,
+    parts.minutes,
+    parts.seconds,
+    0,
+  );
+  let guess = naive - berlinOffsetMs(naive);
+  guess = naive - berlinOffsetMs(guess);
+  return guess;
+}
+
+export function parseBerlinMatchWallClock(date: string, time = "00:00"): Date {
+  const parts = parseWallClockParts(date, time);
+  if (!parts) {
     return invalidDate();
   }
-  const parsed = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds, 0));
+  const utcMs = berlinWallClockToUtcMs(parts);
+  const parsed = new Date(utcMs);
   return Number.isNaN(parsed.getTime()) ? invalidDate() : parsed;
 }
 
-export function matchWallClockToIso(date: string, time: string): string {
-  const parsed = parseMatchWallClock(date, time);
+export function berlinMatchWallClockToIso(date: string, time: string): string {
+  const parsed = parseBerlinMatchWallClock(date, time);
   if (isInvalidDate(parsed)) {
     throw new RangeError("Invalid time value");
   }

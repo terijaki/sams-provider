@@ -3,7 +3,7 @@ import {
   addDaysUtc,
   isAfter,
   isBefore,
-  parseMatchWallClock,
+  parseBerlinMatchWallClock,
   subtractDaysUtc,
 } from "../date/wall-clock";
 import type { ClubSubscription } from "../config/schema";
@@ -26,7 +26,7 @@ export function isClubScheduleWindow(args: {
     return false;
   }
   const now = args.now ?? new Date();
-  const start = parseMatchWallClock(args.match.date, args.match.time ?? "00:00");
+  const start = parseBerlinMatchWallClock(args.match.date, args.match.time ?? "00:00");
   const windowStart = subtractDaysUtc(now, SCHEDULE_LOOKBACK_DAYS);
   const windowEnd = addDaysUtc(now, SCHEDULE_LOOKAHEAD_DAYS);
   return !isBefore(start, windowStart) && !isAfter(start, windowEnd);

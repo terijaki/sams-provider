@@ -93,6 +93,32 @@ describe("match refresh planner", () => {
     expect(decision?.shouldRefreshMatches).toBe(false);
   });
 
+  it("uses Berlin-local start when deciding pre-match polling (15.03.2026 19:30)", () => {
+    const blocks = buildMatchBlocks([
+      {
+        ...baseMatch,
+        date: "2026-03-15",
+        time: "19:30",
+      },
+    ]);
+    expect(blocks[0]?.scheduledStart).toBe("2026-03-15T18:30:00.000Z");
+
+    const oneHourBeforeStart = planMatchRefresh({
+      blocks,
+      now: new Date("2026-03-15T17:30:00.000Z"),
+      policy: DEFAULT_MATCH_REFRESH_POLICY,
+    });
+    expect(oneHourBeforeStart[0]?.state).toBe(MatchRefreshState.activeWindow);
+    expect(oneHourBeforeStart[0]?.shouldRefreshMatches).toBe(true);
+
+    const threeHoursBeforeStart = planMatchRefresh({
+      blocks,
+      now: new Date("2026-03-15T15:30:00.000Z"),
+      policy: DEFAULT_MATCH_REFRESH_POLICY,
+    });
+    expect(threeHoursBeforeStart[0]?.state).toBe(MatchRefreshState.preMatchWindow);
+  });
+
   it("dedupes ranking-due decisions per league and prefers selected blocks", () => {
     const blocks = buildMatchBlocks([
       baseMatch,

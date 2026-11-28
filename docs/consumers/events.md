@@ -78,8 +78,8 @@ Every event shares this shape (`SamsEvent`):
 | Field            | Type           | Description                                                                                                   |
 | ---------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
 | `uuid`           | string         | Match UUID                                                                                                    |
-| `date`           | string?        | `YYYY-MM-DD`                                                                                                  |
-| `time`           | string?        | Scheduled start time                                                                                          |
+| `date`           | string?        | Match day as `YYYY-MM-DD` or `dd.MM.yyyy` (German local calendar date; stored verbatim from SAMS)             |
+| `time`           | string?        | Scheduled start time as `H:mm` or `HH:mm` (optional seconds); **Europe/Berlin local wall clock**, not UTC     |
 | `leagueUuid`     | string?        | League UUID                                                                                                   |
 | `seasonUuid`     | string?        | Season UUID                                                                                                   |
 | `team1`, `team2` | MatchTeam      | First- and second-listed sides: `uuid`, `name`, optional `sportsclubUuid`, optional `logoUrl` (not home/away) |
