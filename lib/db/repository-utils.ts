@@ -1,9 +1,4 @@
-import dayjs from "dayjs";
 import { z } from "zod";
-
-export function isoTimestampNow(): string {
-  return dayjs().toISOString();
-}
 
 export function parseWithSchema<T>(schema: z.ZodType<T>, value: unknown, message: string): T {
   try {

@@ -113,6 +113,15 @@ describe("club-match-schedule projection", () => {
     expect(projection.isStale).toBe(false);
   });
 
+  it("includes matches with unparseable dates (dayjs invalid-date parity)", () => {
+    expect(
+      isClubScheduleWindow({
+        match: { date: "not-a-date", time: "18:00" },
+        now,
+      }),
+    ).toBe(true);
+  });
+
   it("excludes matches outside the schedule window", () => {
     expect(
       isClubScheduleWindow({

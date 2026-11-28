@@ -15,7 +15,6 @@ updates:
           - "@aws-sdk/*"
           - "@aws-lambda-powertools/*"
           - "@smithy/*"
-          - "aws-xray-sdk-core"
           - "aws-cdk*"
           - "aws-sdk-client-mock"
           - "constructs"
@@ -27,7 +26,6 @@ updates:
           - "@varlock/*"
           - "zod"
           - "@middy/*"
-          - "dayjs"
           - "sams-rest-v2"
       toolchain:
         patterns:

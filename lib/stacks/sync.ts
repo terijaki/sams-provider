@@ -48,7 +48,6 @@ export class SyncStack extends cdk.Stack {
       EVENT_BUS_NAME: props.eventBusName,
       SSM_PREFIX: prefix,
       POWERTOOLS_SERVICE_NAME: "sams-provider",
-      POWERTOOLS_METRICS_NAMESPACE: "SamsProvider",
     };
 
     this.associationsSync = new SpNodejsFunction(this, "AssociationsSync", {
