@@ -74,7 +74,7 @@ export function buildMatchBlocks(matches: PlannedMatch[]): MatchBlock[] {
       leagueUuid: first.leagueUuid,
       date: first.date,
       venueKey: first.locationUuid ?? "unknown",
-      scheduledStart: toIso(first.date, first.time ?? "00:00"),
+      scheduledStart: matchWallClockToIso(first.date, first.time ?? "00:00"),
       matchUuids: grouped.map((match) => match.uuid),
       sportsclubUuids,
       allHaveResults: grouped.every((match) => match.hasResult),
@@ -196,8 +196,4 @@ function decideBlock(args: {
       ? addMinutes(args.now, pollIntervalMinutes).toISOString()
       : null,
   };
-}
-
-function toIso(date: string, time: string): string {
-  return matchWallClockToIso(date, time);
 }

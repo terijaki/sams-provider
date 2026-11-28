@@ -2,7 +2,8 @@ import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { EntityRepository } from "dynamodb-toolbox/entity/actions/repository";
 import { docClient } from "../client";
 import { SamsSyncMetaEntity } from "../entities/sams/sync-meta";
-import { isoTimestampNow, parseWithSchema, unixTtlFromNow } from "../repository-utils";
+import { isoTimestampNow } from "@src/date/wall-clock";
+import { parseWithSchema, unixTtlFromNow } from "../repository-utils";
 import { samsSyncMetaSchema, type SamsSyncMetaInput } from "../schemas";
 import { getSamsTable } from "../toolbox-client";
 

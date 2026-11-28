@@ -12,8 +12,9 @@ import {
   subtractDaysUtc,
 } from "./wall-clock";
 
+/** SAMS Berlin-local fields; parsed as UTC for parity with pre-dayjs-removal behavior. */
 describe("wall-clock date helpers", () => {
-  it("parses SAMS date/time as UTC wall clock", () => {
+  it("parses SAMS Berlin wall-clock strings using UTC components (Lambda TZ parity)", () => {
     expect(parseMatchWallClock("2026-08-27", "14:00").toISOString()).toBe(
       "2026-08-27T14:00:00.000Z",
     );

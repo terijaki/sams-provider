@@ -1,9 +1,9 @@
 /**
  * Date helpers for SAMS match scheduling and refresh timing.
  *
- * SAMS exposes match `date` (`YYYY-MM-DD`) and `time` (`H:mm`, `HH:mm`, or `HH:mm:ss`) without a
- * time zone. Historically we used dayjs, which treated combined strings as **local** wall time.
- * Lambdas run with `TZ=UTC`, so production behavior matches **UTC wall-clock** parsing.
+ * SAMS `date` / `time` values are German local wall clock (Europe/Berlin) with no time-zone offset.
+ * We still combine them and store instants using `Date.UTC` (Z-suffixed ISO), which matches prior
+ * dayjs behavior on Lambdas where `TZ=UTC` — not a real Berlin conversion (follow-up PR).
  *
  * `parseMatchWallClock` returns an invalid `Date` for bad input (never throws), matching dayjs
  * comparisons and diffs. `matchWallClockToIso` throws `RangeError` on invalid input, matching
