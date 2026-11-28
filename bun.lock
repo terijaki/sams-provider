@@ -6,7 +6,6 @@
       "name": "sams-provider",
       "dependencies": {
         "@aws-lambda-powertools/logger": "^2.36.0",
-        "@aws-lambda-powertools/metrics": "^2.36.0",
         "@aws-lambda-powertools/tracer": "^2.36.0",
         "@aws-sdk/client-dynamodb": "3.1156.0",
         "@aws-sdk/client-eventbridge": "3.1156.0",
@@ -15,7 +14,6 @@
         "@aws-sdk/lib-dynamodb": "3.1156.0",
         "@middy/core": "^7.9.2",
         "@varlock/aws-secrets-plugin": "^1.2.5",
-        "aws-xray-sdk-core": "^3.12.0",
         "dayjs": "^1.11.23",
         "dynamodb-toolbox": "^2.11.1",
         "sams-provider-events": "workspace:*",
@@ -76,8 +74,6 @@
     "@aws-lambda-powertools/commons": ["@aws-lambda-powertools/commons@2.36.0", "", { "dependencies": { "@aws/lambda-invoke-store": "0.3.0" } }, "sha512-rYkMu22qpi9wVWCcj51qMj2eKIFyxzpG5Rsasckjq6MPNzafLk/0G/VhFUY536gjWsgwVKZDuM3jMOsdVJFChw=="],
 
     "@aws-lambda-powertools/logger": ["@aws-lambda-powertools/logger@2.36.0", "", { "dependencies": { "@aws-lambda-powertools/commons": "2.36.0" }, "peerDependencies": { "@aws-lambda-powertools/jmespath": "2.36.0", "@middy/core": "4.x || 5.x || 6.x || 7.x" }, "optionalPeers": ["@aws-lambda-powertools/jmespath", "@middy/core"] }, "sha512-NQrZd6bJNw2CL7DlwU7ta6ktxGIbvyga8znuHRlIAAqRjkpC8pYtfXkYDUEQZGqhTeVS6+tU3YxszHuOB/1nkg=="],
-
-    "@aws-lambda-powertools/metrics": ["@aws-lambda-powertools/metrics@2.36.0", "", { "dependencies": { "@aws-lambda-powertools/commons": "2.36.0" }, "peerDependencies": { "@middy/core": "4.x || 5.x || 6.x || 7.x" }, "optionalPeers": ["@middy/core"] }, "sha512-Y2+c406USCVjJPmJ6zOiZjbqdJUp683yPWVqbQoNCNVSBq5WzhpUpJ9puUY6tokwY1wC79K4xitpU/85yMqJqw=="],
 
     "@aws-lambda-powertools/tracer": ["@aws-lambda-powertools/tracer@2.36.0", "", { "dependencies": { "@aws-lambda-powertools/commons": "2.36.0", "@aws/lambda-invoke-store": "0.3.0", "aws-xray-sdk-core": "^3.12.0" }, "peerDependencies": { "@middy/core": "4.x || 5.x || 6.x || 7.x" }, "optionalPeers": ["@middy/core"] }, "sha512-HWloHxjdAOYjAK6WmI8WiwNw+ke6vtJXTBnMRp8oCrcfne5Z+gmjNp24ls0NLKwnR+e8B160t9Nnjn98DAVK+g=="],
 
