@@ -4,6 +4,7 @@ import { SSMClient } from "@aws-sdk/client-ssm";
 import { z } from "zod";
 import { loadProviderRuntimeConfig } from "@src/config/load";
 import { EventBridgePublisher } from "@src/events/eventbridge-publisher";
+import { publishLeagueRankingsForLogoChanges } from "@src/sync/club-logo-league-rankings";
 import { fetchLogoAndKey, syncAssociationClubs } from "@src/sync/clubs";
 import { getSamsClient } from "@utils/sams-client";
 import { createSamsRepositories } from "@lib/db/repositories/create-sams-repositories";
@@ -64,11 +65,22 @@ const lambdaHandler = async (event: unknown) => {
         return uploaded.key;
       },
     });
+    const leagueRankingsPublished = await publishLeagueRankingsForLogoChanges({
+      repos,
+      sams,
+      publisher,
+      publicLogoBaseUrl: env.LOGO_PUBLIC_BASE_URL,
+      sourceSyncId: payload.sourceSyncId,
+      logoChangedClubUuids: result.logoChangedClubUuids,
+      registeredClubUuids: new Set(payload.registeredClubUuids),
+    });
+
     logger.info("Clubs sync worker completed", {
       associationUuid: payload.associationUuid,
+      leagueRankingsPublished,
       ...result,
     });
-    return result;
+    return { ...result, leagueRankingsPublished };
   } catch (error) {
     logger.error("Clubs sync worker failed", {
       associationUuid: payload.associationUuid,

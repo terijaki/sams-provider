@@ -19,6 +19,7 @@ export const SamsClubEntity = new Entity({
     associationName: string().optional(),
     logoImageLink: string().optional(),
     logoS3Key: string().optional(),
+    logoDetailCheckedAt: string().optional(),
     updatedAt: string(),
     lastSyncedAt: string(),
     source: string().const("sams"),

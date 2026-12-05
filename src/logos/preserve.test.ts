@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { publicLogoUrl, resolveClubLogo } from "./preserve";
+import { publicLogoUrl, resolveClubLogo, sniffImageContentType } from "./preserve";
 
 describe("logo preservation", () => {
   it("keeps the stored logo when the paginated API returns null", () => {
@@ -13,6 +13,16 @@ describe("logo preservation", () => {
     expect(resolved.shouldUpload).toBe(false);
     expect(resolved.logoImageLink).toBe("https://sams.example/logo.png");
     expect(resolved.existingS3Key).toBe("sams-logos/club.png");
+  });
+
+  it("uploads stored URLs that were never mirrored to S3", () => {
+    const resolved = resolveClubLogo({
+      incomingLogoUrl: null,
+      existing: { logoImageLink: "https://sams.example/logo.png" },
+    });
+    expect(resolved.shouldUpload).toBe(true);
+    expect(resolved.logoImageLink).toBe("https://sams.example/logo.png");
+    expect(resolved.existingS3Key).toBeUndefined();
   });
 
   it("re-uploads when SAMS returns a fresh URL", () => {
@@ -32,5 +42,12 @@ describe("logo preservation", () => {
         fallbackImageLink: "https://sams.example/logo.png",
       }),
     ).toBe("https://cdn.example/sams-logos/club.png");
+  });
+});
+
+describe("sniffImageContentType", () => {
+  it("detects JPEG bytes even when headers claim PNG", () => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    expect(sniffImageContentType(jpeg, "image/png")).toBe("image/jpeg");
   });
 });
