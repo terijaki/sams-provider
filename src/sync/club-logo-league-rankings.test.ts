@@ -4,6 +4,7 @@ import type { SamsTeamInput } from "@lib/db/schemas";
 import { InMemoryEventPublisher } from "../events/publisher";
 import { SamsEventType } from "../events/schemas";
 import {
+  buildLeagueRankingPublishItemsForLogoChanges,
   leagueUuidsForLogoChanges,
   publishLeagueRankingsForLogoChanges,
 } from "./club-logo-league-rankings";
@@ -153,5 +154,127 @@ describe("publishLeagueRankingsForLogoChanges", () => {
     expect(ranking.payload.entries[0]?.logoUrl).toBe(
       "https://cdn.example/sams-logos/club-opponent.jpg",
     );
+  });
+
+  it("skips a failed league and still re-emits rankings for the other league", async () => {
+    const warnings: string[] = [];
+    const items = await buildLeagueRankingPublishItemsForLogoChanges({
+      repos: {
+        teams: {
+          listAll: async () => [
+            team({ uuid: "team-a1", sportsclubUuid: "club-opponent", leagueUuid: "league-bad" }),
+            team({ uuid: "team-a2", sportsclubUuid: "club-registered", leagueUuid: "league-bad" }),
+            team({ uuid: "team-b1", sportsclubUuid: "club-opponent", leagueUuid: "league-good" }),
+            team({ uuid: "team-b2", sportsclubUuid: "club-registered", leagueUuid: "league-good" }),
+          ],
+          upsert: async (input) => team({ ...input, uuid: input.uuid }),
+        },
+        clubs: {
+          listAll: async () => [
+            {
+              sportsclubUuid: "club-opponent",
+              type: "club",
+              name: "Opponent",
+              nameSlug: "opponent",
+              logoS3Key: "sams-logos/club-opponent.jpg",
+              updatedAt: now,
+              lastSyncedAt: now,
+              source: "sams",
+              ttl: unixTtlFromNow(30),
+            },
+            {
+              sportsclubUuid: "club-registered",
+              type: "club",
+              name: "Registered",
+              nameSlug: "registered",
+              updatedAt: now,
+              lastSyncedAt: now,
+              source: "sams",
+              ttl: unixTtlFromNow(30),
+            },
+          ],
+        },
+        leagues: {
+          listAll: async () => [
+            {
+              uuid: "league-bad",
+              type: "league",
+              name: "Broken League",
+              associationUuid: "assoc-1",
+              seasonUuid: "season-1",
+              updatedAt: now,
+              lastSyncedAt: now,
+              source: "sams",
+              ttl: unixTtlFromNow(30),
+            },
+            {
+              uuid: "league-good",
+              type: "league",
+              name: "Good League",
+              associationUuid: "assoc-1",
+              seasonUuid: "season-1",
+              updatedAt: now,
+              lastSyncedAt: now,
+              source: "sams",
+              ttl: unixTtlFromNow(30),
+            },
+          ],
+        },
+        seasons: {
+          listAll: async () => [
+            {
+              uuid: "season-1",
+              type: "season",
+              name: "2026/27",
+              currentSeason: true,
+              updatedAt: now,
+              lastSyncedAt: now,
+              source: "sams",
+              ttl: unixTtlFromNow(30),
+            },
+          ],
+        },
+      },
+      sams: {
+        getTeamByUuid: async ({ path }) => ({
+          data: {
+            uuid: path.uuid,
+            sportsclubUuid: "club-opponent",
+            associationUuid: "assoc-1",
+          },
+        }),
+        getRankingsForLeague: async ({ path }) => {
+          if (path.uuid === "league-bad") {
+            return { error: { status: 503 } };
+          }
+          return {
+            data: {
+              content: [
+                {
+                  uuid: "team-b1",
+                  teamName: "Opponent Team",
+                  rank: 1,
+                },
+              ],
+            },
+          };
+        },
+      },
+      publicLogoBaseUrl: "https://cdn.example",
+      sourceSyncId: "sync-1",
+      logoChangedClubUuids: ["club-opponent"],
+      registeredClubUuids: new Set(["club-registered"]),
+      sleep: async () => undefined,
+      warn: (message) => {
+        warnings.push(message);
+      },
+    });
+
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(items).toHaveLength(1);
+    if (items[0]?.event.type !== SamsEventType.leagueRankingUpdated) {
+      throw new Error("expected league ranking event");
+    }
+    expect(items[0].event.payload.leagueUuid).toBe("league-good");
   });
 });

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import { InMemoryEventPublisher } from "../events/publisher";
 import { SAMS_ENTITY_TTL_DAYS } from "../config/constants";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import {
@@ -59,13 +58,11 @@ describe("syncAssociationClubs", () => {
         ]),
     };
 
-    const publisher = new InMemoryEventPublisher();
     const uploaded: string[] = [];
 
     const result = await syncAssociationClubs({
       sams,
       repos,
-      publisher,
       associationUuid: "assoc-1",
       associationName: "Assoc One",
       registeredClubUuids: new Set(["club-1"]),
@@ -82,7 +79,7 @@ describe("syncAssociationClubs", () => {
     expect(uploaded).toEqual([]);
     expect(upserted[0]?.ttl).toBe(unixTtlFromNow(SAMS_ENTITY_TTL_DAYS));
     expect(upserted[0]?.logoS3Key).toBe("sams-logos/club-1.png");
-    expect(publisher.published.some((event) => event.type === "sams.club.updated")).toBe(false);
+    expect(result.events.some((event) => event.type === "sams.club.updated")).toBe(false);
   });
 
   it("indexes new clubs without emitting clubUpdated for non-registered clubs", async () => {
@@ -115,13 +112,11 @@ describe("syncAssociationClubs", () => {
         ]),
     };
 
-    const publisher = new InMemoryEventPublisher();
     const uploaded: string[] = [];
 
-    await syncAssociationClubs({
+    const result = await syncAssociationClubs({
       sams,
       repos,
-      publisher,
       associationUuid: "assoc-2",
       associationName: "Assoc Two",
       registeredClubUuids: new Set(),
@@ -136,7 +131,7 @@ describe("syncAssociationClubs", () => {
 
     expect(upserted[0]?.sportsclubUuid).toBe("club-2");
     expect(uploaded).toEqual(["club-2"]);
-    expect(publisher.published).toEqual([]);
+    expect(result.events).toEqual([]);
   });
 
   it("backfills logos for unchanged clubs via getSportsclub and emits clubUpdated when registered", async () => {
@@ -187,13 +182,11 @@ describe("syncAssociationClubs", () => {
         ]),
     };
 
-    const publisher = new InMemoryEventPublisher();
     const uploaded: string[] = [];
 
     const result = await syncAssociationClubs({
       sams,
       repos,
-      publisher,
       associationUuid: "assoc-1",
       associationName: "Assoc One",
       registeredClubUuids: new Set(["club-3"]),
@@ -211,7 +204,123 @@ describe("syncAssociationClubs", () => {
     expect(upserted[0]?.logoS3Key).toBe("sams-logos/club-3.png");
     expect(upserted[0]?.logoDetailCheckedAt).toBeUndefined();
     expect(result.logoChangedClubUuids).toEqual(["club-3"]);
-    expect(publisher.published.some((event) => event.type === "sams.club.updated")).toBe(true);
+    expect(result.events.some((event) => event.type === "sams.club.updated")).toBe(true);
+  });
+
+  it("does not stamp logoDetailCheckedAt when getSportsclub fails", async () => {
+    const stored: SamsClubInput[] = [
+      {
+        sportsclubUuid: "club-5",
+        type: "club",
+        name: "Probe Club",
+        nameSlug: "probe-club",
+        associationUuid: "assoc-1",
+        associationName: "Assoc One",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        lastSyncedAt: "2026-01-01T00:00:00.000Z",
+        source: "sams",
+        ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
+      },
+    ];
+    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const repos: AssociationClubsSyncRepos = {
+      clubs: {
+        listAll: async () => stored,
+        upsertMany: async (items) => {
+          upserted.push(...items);
+        },
+      },
+      syncMeta: {
+        put: async () => undefined,
+      },
+    };
+
+    const sams: AssociationClubsSyncSams = {
+      getSportsclub: async () => ({ data: undefined, error: { status: 503 } }),
+      getAllSportsclubs: async () =>
+        page([
+          {
+            uuid: "club-5",
+            name: "Probe Club",
+            associationUuid: "assoc-1",
+            logoImageLink: null,
+          },
+        ]),
+    };
+
+    await syncAssociationClubs({
+      sams,
+      repos,
+      associationUuid: "assoc-1",
+      associationName: "Assoc One",
+      registeredClubUuids: new Set(),
+      publicLogoBaseUrl: "https://cdn.example",
+      sourceSyncId: "sync-1",
+      sleep: async () => undefined,
+      uploadLogo: async () => undefined,
+    });
+
+    expect(upserted[0]?.logoDetailCheckedAt).toBeUndefined();
+    expect(shouldProbeLogoDetail(undefined)).toBe(true);
+  });
+
+  it("stamps logoDetailCheckedAt when detail succeeds with no logo", async () => {
+    const stored: SamsClubInput[] = [
+      {
+        sportsclubUuid: "club-6",
+        type: "club",
+        name: "Empty Logo Club",
+        nameSlug: "empty-logo-club",
+        associationUuid: "assoc-1",
+        associationName: "Assoc One",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        lastSyncedAt: "2026-01-01T00:00:00.000Z",
+        source: "sams",
+        ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
+      },
+    ];
+    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const repos: AssociationClubsSyncRepos = {
+      clubs: {
+        listAll: async () => stored,
+        upsertMany: async (items) => {
+          upserted.push(...items);
+        },
+      },
+      syncMeta: {
+        put: async () => undefined,
+      },
+    };
+
+    const sams: AssociationClubsSyncSams = {
+      getSportsclub: async () => ({
+        data: { uuid: "club-6", logoImageLink: null },
+        error: undefined,
+      }),
+      getAllSportsclubs: async () =>
+        page([
+          {
+            uuid: "club-6",
+            name: "Empty Logo Club",
+            associationUuid: "assoc-1",
+            logoImageLink: null,
+          },
+        ]),
+    };
+
+    await syncAssociationClubs({
+      sams,
+      repos,
+      associationUuid: "assoc-1",
+      associationName: "Assoc One",
+      registeredClubUuids: new Set(),
+      publicLogoBaseUrl: "https://cdn.example",
+      sourceSyncId: "sync-1",
+      sleep: async () => undefined,
+      uploadLogo: async () => undefined,
+    });
+
+    expect(upserted[0]?.logoDetailCheckedAt).toBeDefined();
   });
 
   it("skips detail fetch when a recent probe found no logo", async () => {
@@ -260,7 +369,6 @@ describe("syncAssociationClubs", () => {
     await syncAssociationClubs({
       sams,
       repos,
-      publisher: new InMemoryEventPublisher(),
       associationUuid: "assoc-1",
       associationName: "Assoc One",
       registeredClubUuids: new Set(),

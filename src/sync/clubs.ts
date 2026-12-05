@@ -1,5 +1,9 @@
-import type { DomainEventPublisher } from "../events/publisher";
-import { createEventEnvelope, SamsEventType, snapshotVersion } from "../events/schemas";
+import {
+  createEventEnvelope,
+  SamsEventType,
+  snapshotVersion,
+  type SamsEvent,
+} from "../events/schemas";
 import { LOGO_DETAIL_PROBE_RETRY_DAYS, SAMS_ENTITY_TTL_DAYS } from "../config/constants";
 import { isoTimestampNow } from "../date/wall-clock";
 import {
@@ -85,12 +89,20 @@ export type SyncAssociationClubsResult = {
   clubsCount: number;
   changedRegisteredClubUuids: string[];
   logoChangedClubUuids: string[];
+  events: SamsEvent[];
+  durationMs: number;
+};
+
+export type ResolvedLogoWithProbe = {
+  logoImageLink?: string;
+  shouldUpload: boolean;
+  existingS3Key?: string;
+  detailProbeResult?: "not_attempted" | "failed" | "confirmed_empty";
 };
 
 export async function syncAssociationClubs(args: {
   sams: AssociationClubsSyncSams;
   repos: AssociationClubsSyncRepos;
-  publisher: DomainEventPublisher;
   associationUuid: string;
   associationName: string;
   registeredClubUuids: Set<string>;
@@ -292,15 +304,8 @@ export async function syncAssociationClubs(args: {
     }
   }
 
-  await args.publisher.publish(events);
-  await args.repos.syncMeta.put({
-    job: `clubs-${args.associationUuid}`,
-    status: "success",
-    durationMs: Date.now() - startedAt,
-    itemCount: clubsCount,
-  });
-
-  return { clubsCount, changedRegisteredClubUuids, logoChangedClubUuids };
+  const durationMs = Date.now() - startedAt;
+  return { clubsCount, changedRegisteredClubUuids, logoChangedClubUuids, events, durationMs };
 }
 
 async function resolveMissingLogoForUnchangedClub(args: {
@@ -352,11 +357,19 @@ async function resolveMissingLogoForUnchangedClub(args: {
       clearLogoDetailCheckedAt: true,
     };
   }
+  if (resolved.detailProbeResult === "confirmed_empty") {
+    return {
+      logoImageLink: preserved.logoImageLink,
+      logoS3Key: preserved.existingS3Key,
+      shouldUpload: false,
+      logoDetailCheckedAt: isoTimestampNow(),
+    };
+  }
   return {
     logoImageLink: preserved.logoImageLink,
     logoS3Key: preserved.existingS3Key,
     shouldUpload: false,
-    logoDetailCheckedAt: isoTimestampNow(),
+    logoDetailCheckedAt: args.logoDetailCheckedAt,
   };
 }
 
@@ -375,35 +388,39 @@ export function shouldProbeLogoDetail(
   return now - checkedAt >= retryMs;
 }
 
-async function resolveLogoForClub(args: {
+export async function resolveLogoForClub(args: {
   sams: AssociationClubsSyncSams;
   sportsclubUuid: string;
   incomingLogoUrl: string | null | undefined;
   existing?: { logoImageLink?: string; logoS3Key?: string };
   fetchDetail: boolean;
-}): Promise<{
-  logoImageLink?: string;
-  shouldUpload: boolean;
-  existingS3Key?: string;
-}> {
+}): Promise<ResolvedLogoWithProbe> {
   const resolved = resolveClubLogo({
     incomingLogoUrl: args.incomingLogoUrl,
     existing: args.existing,
   });
   if (resolved.logoImageLink) {
-    return resolved;
+    return { ...resolved, detailProbeResult: "not_attempted" };
   }
   if (!args.fetchDetail) {
-    return resolved;
+    return { ...resolved, detailProbeResult: "not_attempted" };
   }
-  const { data, error } = await args.sams.getSportsclub({ path: { uuid: args.sportsclubUuid } });
-  if (error || !data?.uuid) {
-    return resolved;
+  try {
+    const { data, error } = await args.sams.getSportsclub({ path: { uuid: args.sportsclubUuid } });
+    if (error || !data?.uuid) {
+      return { ...resolved, detailProbeResult: "failed" };
+    }
+    const fromDetail = resolveClubLogo({
+      incomingLogoUrl: data.logoImageLink,
+      existing: args.existing,
+    });
+    if (fromDetail.logoImageLink) {
+      return { ...fromDetail, detailProbeResult: "not_attempted" };
+    }
+    return { ...fromDetail, detailProbeResult: "confirmed_empty" };
+  } catch {
+    return { ...resolved, detailProbeResult: "failed" };
   }
-  return resolveClubLogo({
-    incomingLogoUrl: data.logoImageLink,
-    existing: args.existing,
-  });
 }
 
 function clubDataSnapshot(club: {

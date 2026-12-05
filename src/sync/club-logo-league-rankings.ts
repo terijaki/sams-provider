@@ -1,5 +1,5 @@
 import type { SamsSeasonInput, SamsTeamInput } from "@lib/db/schemas";
-import type { DomainEventPublisher } from "../events/publisher";
+import type { PublishBatchItem } from "../events/publisher";
 import { createEventEnvelope, SamsEventType } from "../events/schemas";
 import {
   buildLeagueRankingProjection,
@@ -19,18 +19,20 @@ export type ClubLogoLeagueRankingSams = LeagueRankingSams & {
   }>;
 };
 
-export async function publishLeagueRankingsForLogoChanges(args: {
+export type ClubLogoLeagueRankingWarn = (message: string, context: { leagueUuid: string }) => void;
+
+export async function buildLeagueRankingPublishItemsForLogoChanges(args: {
   repos: Pick<LeagueRankingRepos, "teams" | "clubs" | "leagues" | "seasons">;
   sams: ClubLogoLeagueRankingSams;
-  publisher: DomainEventPublisher;
   publicLogoBaseUrl: string;
   sourceSyncId: string;
   logoChangedClubUuids: readonly string[];
   registeredClubUuids: ReadonlySet<string>;
   sleep?: (ms: number) => Promise<void>;
-}): Promise<number> {
+  warn?: ClubLogoLeagueRankingWarn;
+}): Promise<PublishBatchItem[]> {
   if (args.logoChangedClubUuids.length === 0 || args.registeredClubUuids.size === 0) {
-    return 0;
+    return [];
   }
 
   const sleep = args.sleep ?? defaultSleep;
@@ -38,7 +40,7 @@ export async function publishLeagueRankingsForLogoChanges(args: {
   const teams = await args.repos.teams.listAll();
   const currentSeason = await resolveCurrentSeason(args.repos.seasons);
   if (!currentSeason) {
-    return 0;
+    return [];
   }
 
   const leagueUuids = leagueUuidsForLogoChanges({
@@ -48,53 +50,97 @@ export async function publishLeagueRankingsForLogoChanges(args: {
     seasonUuid: currentSeason.uuid,
   });
   if (leagueUuids.length === 0) {
-    return 0;
+    return [];
   }
 
   const cachedAt = new Date().toISOString();
-  const events = [];
+  const events: PublishBatchItem[] = [];
   for (const leagueUuid of leagueUuids) {
-    const { data: rankingData } = await args.sams.getRankingsForLeague({
-      path: { uuid: leagueUuid },
-      query: { page: 0, size: 100 },
-    });
-    const ranking = await buildLeagueRankingProjection({
-      entries: rankingData?.content ?? [],
-      repos: args.repos,
-      sams: args.sams,
-      publicLogoBaseUrl: args.publicLogoBaseUrl,
-      leagueUuid,
-      seasonUuid: currentSeason.uuid,
-      sleep,
-    });
-    const interestedClubUuids = registeredClubUuidsInLeague({
-      teams,
-      leagueUuid,
-      seasonUuid: currentSeason.uuid,
-      registeredClubUuids: args.registeredClubUuids,
-    });
-    events.push({
-      event: createEventEnvelope({
-        type: SamsEventType.leagueRankingUpdated,
-        sourceSyncId: args.sourceSyncId,
-        payload: {
+    try {
+      const { data: rankingData, error } = await args.sams.getRankingsForLeague({
+        path: { uuid: leagueUuid },
+        query: { page: 0, size: 100 },
+      });
+      if (error) {
+        args.warn?.("Skipping league ranking re-emit after logo change: SAMS rankings error", {
           leagueUuid,
-          ...(ranking.leagueName ? { leagueName: ranking.leagueName } : {}),
-          seasonUuid: currentSeason.uuid,
-          ...(ranking.seasonName ? { seasonName: ranking.seasonName } : {}),
-          cachedAt,
-          refreshState: SNAPSHOT_REFRESH_STATE,
-          nextRefreshAfter: null,
-          isStale: false,
-          entries: ranking.entries,
-        },
-      }),
-      additionalClubUuids: interestedClubUuids,
-    });
-    await sleep(200);
+        });
+        continue;
+      }
+      const content = rankingData?.content;
+      if (!content?.length) {
+        args.warn?.("Skipping league ranking re-emit after logo change: no ranking content", {
+          leagueUuid,
+        });
+        continue;
+      }
+
+      const ranking = await buildLeagueRankingProjection({
+        entries: content,
+        repos: args.repos,
+        sams: args.sams,
+        publicLogoBaseUrl: args.publicLogoBaseUrl,
+        leagueUuid,
+        seasonUuid: currentSeason.uuid,
+        sleep,
+      });
+      if (ranking.entries.length === 0) {
+        args.warn?.("Skipping league ranking re-emit after logo change: empty projection", {
+          leagueUuid,
+        });
+        continue;
+      }
+
+      const interestedClubUuids = registeredClubUuidsInLeague({
+        teams,
+        leagueUuid,
+        seasonUuid: currentSeason.uuid,
+        registeredClubUuids: args.registeredClubUuids,
+      });
+      events.push({
+        event: createEventEnvelope({
+          type: SamsEventType.leagueRankingUpdated,
+          sourceSyncId: args.sourceSyncId,
+          payload: {
+            leagueUuid,
+            ...(ranking.leagueName ? { leagueName: ranking.leagueName } : {}),
+            seasonUuid: currentSeason.uuid,
+            ...(ranking.seasonName ? { seasonName: ranking.seasonName } : {}),
+            cachedAt,
+            refreshState: SNAPSHOT_REFRESH_STATE,
+            nextRefreshAfter: null,
+            isStale: false,
+            entries: ranking.entries,
+          },
+        }),
+        additionalClubUuids: interestedClubUuids,
+      });
+      await sleep(200);
+    } catch {
+      args.warn?.("Skipping league ranking re-emit after logo change: unexpected failure", {
+        leagueUuid,
+      });
+    }
   }
 
-  await args.publisher.publish(events);
+  return events;
+}
+
+export async function publishLeagueRankingsForLogoChanges(args: {
+  repos: Pick<LeagueRankingRepos, "teams" | "clubs" | "leagues" | "seasons">;
+  sams: ClubLogoLeagueRankingSams;
+  publisher: { publish(items: PublishBatchItem[]): Promise<void> };
+  publicLogoBaseUrl: string;
+  sourceSyncId: string;
+  logoChangedClubUuids: readonly string[];
+  registeredClubUuids: ReadonlySet<string>;
+  sleep?: (ms: number) => Promise<void>;
+  warn?: ClubLogoLeagueRankingWarn;
+}): Promise<number> {
+  const events = await buildLeagueRankingPublishItemsForLogoChanges(args);
+  if (events.length > 0) {
+    await args.publisher.publish(events);
+  }
   return events.length;
 }
 
