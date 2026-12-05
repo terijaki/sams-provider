@@ -207,6 +207,75 @@ describe("syncAssociationClubs", () => {
     expect(result.events.some((event) => event.type === "sams.club.updated")).toBe(true);
   });
 
+  it("does not re-upload when an unchanged club already has logoS3Key but the list returns a URL", async () => {
+    const stored: SamsClubInput[] = [
+      {
+        sportsclubUuid: "club-7",
+        type: "club",
+        name: "Mirrored Club",
+        nameSlug: "mirrored-club",
+        associationUuid: "assoc-1",
+        associationName: "Assoc One",
+        logoImageLink: "https://sams.example/stored.png",
+        logoS3Key: "sams-logos/club-7.png",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        lastSyncedAt: "2026-01-01T00:00:00.000Z",
+        source: "sams",
+        ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
+      },
+    ];
+    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const repos: AssociationClubsSyncRepos = {
+      clubs: {
+        listAll: async () => stored,
+        upsertMany: async (items) => {
+          upserted.push(...items);
+        },
+      },
+      syncMeta: {
+        put: async () => undefined,
+      },
+    };
+
+    let detailFetches = 0;
+    const uploaded: string[] = [];
+    const sams: AssociationClubsSyncSams = {
+      getSportsclub: async () => {
+        detailFetches += 1;
+        return { data: undefined, error: undefined };
+      },
+      getAllSportsclubs: async () =>
+        page([
+          {
+            uuid: "club-7",
+            name: "Mirrored Club",
+            associationUuid: "assoc-1",
+            logoImageLink: "https://sams.example/unstable-list-url.png",
+          },
+        ]),
+    };
+
+    await syncAssociationClubs({
+      sams,
+      repos,
+      associationUuid: "assoc-1",
+      associationName: "Assoc One",
+      registeredClubUuids: new Set(),
+      publicLogoBaseUrl: "https://cdn.example",
+      sourceSyncId: "sync-1",
+      sleep: async () => undefined,
+      uploadLogo: async ({ sportsclubUuid }) => {
+        uploaded.push(sportsclubUuid);
+        return `sams-logos/${sportsclubUuid}.webp`;
+      },
+    });
+
+    expect(detailFetches).toBe(0);
+    expect(uploaded).toEqual([]);
+    expect(upserted[0]?.logoS3Key).toBe("sams-logos/club-7.png");
+    expect(upserted[0]?.logoImageLink).toBe("https://sams.example/stored.png");
+  });
+
   it("does not stamp logoDetailCheckedAt when getSportsclub fails", async () => {
     const stored: SamsClubInput[] = [
       {

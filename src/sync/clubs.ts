@@ -321,16 +321,29 @@ async function resolveMissingLogoForUnchangedClub(args: {
   logoDetailCheckedAt?: string;
   clearLogoDetailCheckedAt?: boolean;
 }> {
+  if (args.existingLogo?.logoS3Key) {
+    const preserved = resolveClubLogo({
+      incomingLogoUrl: null,
+      existing: args.existingLogo,
+    });
+    return {
+      logoImageLink: preserved.logoImageLink,
+      logoS3Key: preserved.existingS3Key,
+      shouldUpload: false,
+      clearLogoDetailCheckedAt: Boolean(preserved.existingS3Key || preserved.logoImageLink),
+    };
+  }
+
   const preserved = resolveClubLogo({
     incomingLogoUrl: args.listLogoUrl,
     existing: args.existingLogo,
   });
-  if (preserved.existingS3Key || preserved.shouldUpload) {
+  if (preserved.shouldUpload) {
     return {
       logoImageLink: preserved.logoImageLink,
       logoS3Key: preserved.existingS3Key,
       shouldUpload: preserved.shouldUpload,
-      clearLogoDetailCheckedAt: Boolean(preserved.existingS3Key || preserved.logoImageLink),
+      clearLogoDetailCheckedAt: Boolean(preserved.logoImageLink),
     };
   }
   if (!shouldProbeLogoDetail(args.logoDetailCheckedAt)) {

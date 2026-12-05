@@ -5,7 +5,7 @@ import { z } from "zod";
 import { loadProviderRuntimeConfig } from "@src/config/load";
 import { EventBridgePublisher } from "@src/events/eventbridge-publisher";
 import { buildLeagueRankingPublishItemsForLogoChanges } from "@src/sync/club-logo-league-rankings";
-import { asPublishBatchItem } from "@src/events/publisher";
+import { assembleClubsSyncPublishBatch } from "@src/sync/clubs-sync-publish";
 import { fetchLogoAndKey, syncAssociationClubs } from "@src/sync/clubs";
 import { getSamsClient } from "@utils/sams-client";
 import { createSamsRepositories } from "@lib/db/repositories/create-sams-repositories";
@@ -65,21 +65,26 @@ const lambdaHandler = async (event: unknown) => {
         return uploaded.key;
       },
     });
-    const rankingPublishItems = await buildLeagueRankingPublishItemsForLogoChanges({
-      repos,
-      sams,
-      publicLogoBaseUrl: env.LOGO_PUBLIC_BASE_URL,
-      sourceSyncId: payload.sourceSyncId,
-      logoChangedClubUuids: result.logoChangedClubUuids,
-      registeredClubUuids: new Set(payload.registeredClubUuids),
-      warn: (message, context) => {
-        logger.warn(message, context);
+    const publishBatch = await assembleClubsSyncPublishBatch({
+      clubEvents: result.events,
+      buildRankingPublishItems: () =>
+        buildLeagueRankingPublishItemsForLogoChanges({
+          repos,
+          sams,
+          publicLogoBaseUrl: env.LOGO_PUBLIC_BASE_URL,
+          sourceSyncId: payload.sourceSyncId,
+          logoChangedClubUuids: result.logoChangedClubUuids,
+          registeredClubUuids: new Set(payload.registeredClubUuids),
+          warn: (message, context) => {
+            logger.warn(message, context);
+          },
+        }),
+      warn: (message) => {
+        logger.warn(message, { associationUuid: payload.associationUuid });
       },
     });
-    await publisher.publish([
-      ...result.events.map((event) => asPublishBatchItem(event)),
-      ...rankingPublishItems,
-    ]);
+    const leagueRankingsPublished = publishBatch.length - result.events.length;
+    await publisher.publish(publishBatch);
     await repos.syncMeta.put({
       job: `clubs-${payload.associationUuid}`,
       status: "success",
@@ -89,14 +94,14 @@ const lambdaHandler = async (event: unknown) => {
 
     logger.info("Clubs sync worker completed", {
       associationUuid: payload.associationUuid,
-      leagueRankingsPublished: rankingPublishItems.length,
+      leagueRankingsPublished,
       clubsCount: result.clubsCount,
       changedRegisteredClubUuids: result.changedRegisteredClubUuids,
       logoChangedClubUuids: result.logoChangedClubUuids,
     });
     return {
       ...result,
-      leagueRankingsPublished: rankingPublishItems.length,
+      leagueRankingsPublished,
     };
   } catch (error) {
     logger.error("Clubs sync worker failed", {
