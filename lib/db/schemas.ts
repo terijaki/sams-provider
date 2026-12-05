@@ -9,6 +9,7 @@ export const samsClubSchema = z.object({
   associationName: z.string().optional(),
   logoImageLink: z.string().optional(),
   logoS3Key: z.string().optional(),
+  logoDetailCheckedAt: z.iso.datetime().optional(),
   updatedAt: z.iso.datetime(),
   lastSyncedAt: z.iso.datetime(),
   source: z.literal("sams").default("sams"),

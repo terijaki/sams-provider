@@ -1,7 +1,17 @@
-import type { DomainEventPublisher } from "../events/publisher";
-import { createEventEnvelope, SamsEventType, snapshotVersion } from "../events/schemas";
-import { SAMS_ENTITY_TTL_DAYS } from "../config/constants";
-import { logoObjectKey, publicLogoUrl, resolveClubLogo } from "../logos/preserve";
+import {
+  createEventEnvelope,
+  SamsEventType,
+  snapshotVersion,
+  type SamsEvent,
+} from "../events/schemas";
+import { LOGO_DETAIL_PROBE_RETRY_DAYS, SAMS_ENTITY_TTL_DAYS } from "../config/constants";
+import { isoTimestampNow } from "../date/wall-clock";
+import {
+  logoObjectKey,
+  publicLogoUrl,
+  resolveClubLogo,
+  sniffImageContentType,
+} from "../logos/preserve";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import { slugify } from "@utils/slugify";
 
@@ -18,6 +28,7 @@ type ClubUpsertItem = {
   associationName?: string;
   logoImageLink?: string;
   logoS3Key?: string;
+  logoDetailCheckedAt?: string;
   ttl: number;
 };
 
@@ -29,6 +40,7 @@ type ClubListItem = {
   associationName?: string;
   logoImageLink?: string;
   logoS3Key?: string;
+  logoDetailCheckedAt?: string;
 };
 
 type SamsPage<T> = {
@@ -76,12 +88,21 @@ export type AssociationClubsSyncRepos = {
 export type SyncAssociationClubsResult = {
   clubsCount: number;
   changedRegisteredClubUuids: string[];
+  logoChangedClubUuids: string[];
+  events: SamsEvent[];
+  durationMs: number;
+};
+
+export type ResolvedLogoWithProbe = {
+  logoImageLink?: string;
+  shouldUpload: boolean;
+  existingS3Key?: string;
+  detailProbeResult?: "not_attempted" | "failed" | "confirmed_empty";
 };
 
 export async function syncAssociationClubs(args: {
   sams: AssociationClubsSyncSams;
   repos: AssociationClubsSyncRepos;
-  publisher: DomainEventPublisher;
   associationUuid: string;
   associationName: string;
   registeredClubUuids: Set<string>;
@@ -104,6 +125,7 @@ export async function syncAssociationClubs(args: {
   let hasMorePages = true;
   let clubsCount = 0;
   const changedRegisteredClubUuids: string[] = [];
+  const logoChangedClubUuids: string[] = [];
   const events: ReturnType<typeof createEventEnvelope>[] = [];
 
   while (hasMorePages) {
@@ -139,6 +161,7 @@ export async function syncAssociationClubs(args: {
       const existingLogo = existingLogoMap.get(club.uuid);
       let logoImageLink: string | undefined;
       let logoS3Key: string | undefined;
+      let logoDetailCheckedAt = existingRow?.logoDetailCheckedAt;
 
       if (!existingRow) {
         const resolved = await resolveLogoForClub({
@@ -159,6 +182,7 @@ export async function syncAssociationClubs(args: {
             logoS3Key = uploaded;
           }
         }
+        logoDetailCheckedAt = undefined;
       } else if (dataChanged) {
         const resolved = await resolveLogoForClub({
           sams: args.sams,
@@ -178,13 +202,33 @@ export async function syncAssociationClubs(args: {
             logoS3Key = uploaded;
           }
         }
+        if (logoImageLink || logoS3Key) {
+          logoDetailCheckedAt = undefined;
+        }
       } else {
-        const resolved = resolveClubLogo({
-          incomingLogoUrl: null,
-          existing: existingLogo,
+        const missingLogo = await resolveMissingLogoForUnchangedClub({
+          sams: args.sams,
+          sportsclubUuid: club.uuid,
+          listLogoUrl: club.logoImageLink,
+          existingLogo,
+          logoDetailCheckedAt,
         });
-        logoImageLink = resolved.logoImageLink;
-        logoS3Key = resolved.existingS3Key;
+        logoImageLink = missingLogo.logoImageLink;
+        logoS3Key = missingLogo.logoS3Key;
+        if (missingLogo.shouldUpload && missingLogo.logoImageLink) {
+          const uploaded = await args.uploadLogo({
+            sportsclubUuid: club.uuid,
+            logoUrl: missingLogo.logoImageLink,
+          });
+          if (uploaded) {
+            logoS3Key = uploaded;
+          }
+        }
+        if (missingLogo.logoDetailCheckedAt !== undefined) {
+          logoDetailCheckedAt = missingLogo.logoDetailCheckedAt;
+        } else if (missingLogo.clearLogoDetailCheckedAt) {
+          logoDetailCheckedAt = undefined;
+        }
       }
 
       const item: ClubUpsertItem = {
@@ -195,9 +239,18 @@ export async function syncAssociationClubs(args: {
         associationName,
         ...(logoImageLink ? { logoImageLink } : {}),
         ...(logoS3Key ? { logoS3Key } : {}),
+        ...(logoDetailCheckedAt ? { logoDetailCheckedAt } : {}),
         ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
       };
       pageItems.push(item);
+
+      const logoChanged =
+        !existingRow ||
+        item.logoS3Key !== existingRow.logoS3Key ||
+        item.logoImageLink !== existingRow.logoImageLink;
+      if (logoChanged) {
+        logoChangedClubUuids.push(club.uuid);
+      }
 
       const projectionChanged =
         !existingRow ||
@@ -251,46 +304,136 @@ export async function syncAssociationClubs(args: {
     }
   }
 
-  await args.publisher.publish(events);
-  await args.repos.syncMeta.put({
-    job: `clubs-${args.associationUuid}`,
-    status: "success",
-    durationMs: Date.now() - startedAt,
-    itemCount: clubsCount,
-  });
-
-  return { clubsCount, changedRegisteredClubUuids };
+  const durationMs = Date.now() - startedAt;
+  return { clubsCount, changedRegisteredClubUuids, logoChangedClubUuids, events, durationMs };
 }
 
-async function resolveLogoForClub(args: {
+async function resolveMissingLogoForUnchangedClub(args: {
+  sams: AssociationClubsSyncSams;
+  sportsclubUuid: string;
+  listLogoUrl: string | null | undefined;
+  existingLogo?: { logoImageLink?: string; logoS3Key?: string };
+  logoDetailCheckedAt?: string;
+}): Promise<{
+  logoImageLink?: string;
+  logoS3Key?: string;
+  shouldUpload: boolean;
+  logoDetailCheckedAt?: string;
+  clearLogoDetailCheckedAt?: boolean;
+}> {
+  if (args.existingLogo?.logoS3Key) {
+    const preserved = resolveClubLogo({
+      incomingLogoUrl: null,
+      existing: args.existingLogo,
+    });
+    return {
+      logoImageLink: preserved.logoImageLink,
+      logoS3Key: preserved.existingS3Key,
+      shouldUpload: false,
+      clearLogoDetailCheckedAt: Boolean(preserved.existingS3Key || preserved.logoImageLink),
+    };
+  }
+
+  const preserved = resolveClubLogo({
+    incomingLogoUrl: args.listLogoUrl,
+    existing: args.existingLogo,
+  });
+  if (preserved.shouldUpload) {
+    return {
+      logoImageLink: preserved.logoImageLink,
+      logoS3Key: preserved.existingS3Key,
+      shouldUpload: preserved.shouldUpload,
+      clearLogoDetailCheckedAt: Boolean(preserved.logoImageLink),
+    };
+  }
+  if (!shouldProbeLogoDetail(args.logoDetailCheckedAt)) {
+    return {
+      logoImageLink: preserved.logoImageLink,
+      logoS3Key: preserved.existingS3Key,
+      shouldUpload: false,
+      logoDetailCheckedAt: args.logoDetailCheckedAt,
+    };
+  }
+
+  const resolved = await resolveLogoForClub({
+    sams: args.sams,
+    sportsclubUuid: args.sportsclubUuid,
+    incomingLogoUrl: args.listLogoUrl,
+    existing: args.existingLogo,
+    fetchDetail: true,
+  });
+  if (resolved.logoImageLink) {
+    return {
+      logoImageLink: resolved.logoImageLink,
+      logoS3Key: resolved.existingS3Key,
+      shouldUpload: resolved.shouldUpload,
+      clearLogoDetailCheckedAt: true,
+    };
+  }
+  if (resolved.detailProbeResult === "confirmed_empty") {
+    return {
+      logoImageLink: preserved.logoImageLink,
+      logoS3Key: preserved.existingS3Key,
+      shouldUpload: false,
+      logoDetailCheckedAt: isoTimestampNow(),
+    };
+  }
+  return {
+    logoImageLink: preserved.logoImageLink,
+    logoS3Key: preserved.existingS3Key,
+    shouldUpload: false,
+    logoDetailCheckedAt: args.logoDetailCheckedAt,
+  };
+}
+
+export function shouldProbeLogoDetail(
+  logoDetailCheckedAt: string | undefined,
+  now = Date.now(),
+): boolean {
+  if (!logoDetailCheckedAt) {
+    return true;
+  }
+  const checkedAt = Date.parse(logoDetailCheckedAt);
+  if (Number.isNaN(checkedAt)) {
+    return true;
+  }
+  const retryMs = LOGO_DETAIL_PROBE_RETRY_DAYS * 24 * 60 * 60 * 1000;
+  return now - checkedAt >= retryMs;
+}
+
+export async function resolveLogoForClub(args: {
   sams: AssociationClubsSyncSams;
   sportsclubUuid: string;
   incomingLogoUrl: string | null | undefined;
   existing?: { logoImageLink?: string; logoS3Key?: string };
   fetchDetail: boolean;
-}): Promise<{
-  logoImageLink?: string;
-  shouldUpload: boolean;
-  existingS3Key?: string;
-}> {
+}): Promise<ResolvedLogoWithProbe> {
   const resolved = resolveClubLogo({
     incomingLogoUrl: args.incomingLogoUrl,
     existing: args.existing,
   });
   if (resolved.logoImageLink) {
-    return resolved;
+    return { ...resolved, detailProbeResult: "not_attempted" };
   }
   if (!args.fetchDetail) {
-    return resolved;
+    return { ...resolved, detailProbeResult: "not_attempted" };
   }
-  const { data, error } = await args.sams.getSportsclub({ path: { uuid: args.sportsclubUuid } });
-  if (error || !data?.uuid) {
-    return resolved;
+  try {
+    const { data, error } = await args.sams.getSportsclub({ path: { uuid: args.sportsclubUuid } });
+    if (error || !data?.uuid) {
+      return { ...resolved, detailProbeResult: "failed" };
+    }
+    const fromDetail = resolveClubLogo({
+      incomingLogoUrl: data.logoImageLink,
+      existing: args.existing,
+    });
+    if (fromDetail.logoImageLink) {
+      return { ...fromDetail, detailProbeResult: "not_attempted" };
+    }
+    return { ...fromDetail, detailProbeResult: "confirmed_empty" };
+  } catch {
+    return { ...resolved, detailProbeResult: "failed" };
   }
-  return resolveClubLogo({
-    incomingLogoUrl: data.logoImageLink,
-    existing: args.existing,
-  });
 }
 
 function clubDataSnapshot(club: {
@@ -334,11 +477,14 @@ export async function fetchLogoAndKey(args: {
     if (!response.ok) {
       return undefined;
     }
-    const contentType =
-      response.headers.get("content-type") ?? args.contentTypeFallback ?? "image/png";
+    const body = Buffer.from(await response.arrayBuffer());
+    const contentType = sniffImageContentType(
+      body,
+      response.headers.get("content-type") ?? args.contentTypeFallback,
+    );
     return {
       key: logoObjectKey(args.sportsclubUuid, contentType),
-      body: Buffer.from(await response.arrayBuffer()),
+      body,
       contentType,
     };
   } catch {
