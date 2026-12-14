@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   label-critical-path:
+    if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest
     steps:
       - name: Label critical-path PRs
@@ -83,19 +84,6 @@ jobs:
               }
 
               if (matched.length === 0) {
-                // Base retargets emit `edited` and can drop critical-path files from the diff.
-                try {
-                  await github.rest.issues.removeLabel({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    issue_number: pull.number,
-                    name: "critical-path",
-                  });
-                } catch (error) {
-                  if (error.status !== 404) {
-                    throw error;
-                  }
-                }
                 core.info("No critical-path files changed.");
                 return;
               }
