@@ -1,0 +1,133 @@
+name: Critical path label
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  label-critical-path:
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label critical-path PRs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // Keep identical to AGENTS.md and .cursor/rules/pr-merge-gate.mdc
+            const CRITICAL_PATH_GLOBS = [
+              ".env.schema",
+              "env.d.ts",
+              "utils/sams-client.ts",
+              "utils/github-oidc.ts",
+              "src/config/schema.ts",
+              "src/config/load.ts",
+              "src/cli/register.ts",
+              "lib/stacks/github-oidc.ts",
+              "lib/stacks/event.ts",
+              "lib/stacks/sync.ts",
+              "lib/db/entities/sams/roster.ts",
+              "lib/db/schemas.ts",
+              "src/sync/roster-mapping.ts",
+              "src/sync/teams.ts",
+              "lib/db/repositories/sams-rosters-repository.ts",
+              "src/projections/team-roster.ts",
+              "packages/sams-provider-events/src/schemas.ts",
+              "packages/sams-provider-events/src/types.ts",
+              ".github/workflows/verify-and-deploy.yml",
+              ".github/workflows/destroy-branch-stacks.yml",
+              ".github/workflows/critical-path-label.yml",
+            ];
+
+            function matchesGlob(filePath, pattern) {
+              const escaped = pattern
+                .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+                .replace(/\*\*/g, "{{GLOBSTAR}}")
+                .replace(/\*/g, "[^/]*")
+                .replace(/\{\{GLOBSTAR\}\}/g, ".*");
+              return new RegExp(`^${escaped}$`).test(filePath);
+            }
+
+            try {
+              const pull = context.payload.pull_request;
+              const headRepo = pull.head.repo?.full_name;
+              const baseRepo = pull.base.repo?.full_name ?? context.payload.repository.full_name;
+              if (headRepo && baseRepo && headRepo !== baseRepo) {
+                core.info("Skipping critical-path labeling on fork PR (read-only token).");
+                return;
+              }
+
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pull.number,
+                per_page: 100,
+              });
+
+              const matched = [];
+              for (const file of files) {
+                const candidates = [file.filename];
+                if (file.previous_filename) {
+                  candidates.push(file.previous_filename);
+                }
+                for (const pattern of CRITICAL_PATH_GLOBS) {
+                  if (candidates.some((path) => matchesGlob(path, pattern))) {
+                    matched.push(
+                      file.previous_filename
+                        ? `${file.previous_filename} -> ${file.filename}`
+                        : file.filename,
+                    );
+                    break;
+                  }
+                }
+              }
+
+              if (matched.length === 0) {
+                core.info("No critical-path files changed.");
+                return;
+              }
+
+              const labelName = "critical-path";
+              try {
+                await github.rest.issues.getLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: labelName,
+                });
+              } catch (error) {
+                if (error.status === 404) {
+                  try {
+                    await github.rest.issues.createLabel({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      name: labelName,
+                      color: "B60205",
+                      description: "Touches a critical path; owner merges",
+                    });
+                  } catch (createError) {
+                    // Concurrent runs may race to create the same label.
+                    if (createError.status !== 422) {
+                      throw createError;
+                    }
+                  }
+                } else {
+                  throw error;
+                }
+              }
+
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pull.number,
+                labels: [labelName],
+              });
+
+              core.warning(`Critical-path files changed: ${matched.join(", ")}`);
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error);
+              core.warning(`Skipping critical-path labeling: ${message}`);
+            }

@@ -1,0 +1,38 @@
+---
+description: PR merge gate — Bugbot, independent review, risk tiers, critical-path paths
+alwaysApply: true
+---
+
+# PR merge gate
+
+Full rule: `AGENTS.md` → **PR merge gate**.
+
+Order: (1) implement, CI green; (2) comment `bugbot run` once when truly ready (Bugbot only when mentioned; never on an already-reviewed commit; rerun only after a substantial fix); (3) fix all Bugbot + CI findings in one batch; (4) independent Auto-model review of the final commit by a fresh agent that did not write the code — short PR report with no personal names / no who-wrote-or-reviewed, covering what the PR does, safety fact (proven/unproven), blast radius, damage if wrong, complexity, door type (two-way vs one-way), testing needed, Bugbot handling, verdict + risk tier; changes needed → one batch fix + rerun review; (5) merge or hand over by tier.
+
+Risk tiers: **Low** (two-way, small blast) — Engineering may merge after CI green, review approve, testing done. **High** (one-way, large blast, or high complexity) — owner merges. **Critical path** (auth/sign-in, payments/billing, permissions/roles, personal data, secrets) — agent never merges; owner merges; label `critical-path`. Higher tier wins on disagreement.
+
+## Critical-path paths
+
+Identical to `AGENTS.md` and `.github/workflows/critical-path-label.yml`:
+
+- `.env.schema`
+- `env.d.ts`
+- `utils/sams-client.ts`
+- `utils/github-oidc.ts`
+- `src/config/schema.ts`
+- `src/config/load.ts`
+- `src/cli/register.ts`
+- `lib/stacks/github-oidc.ts`
+- `lib/stacks/event.ts`
+- `lib/stacks/sync.ts`
+- `lib/db/entities/sams/roster.ts`
+- `lib/db/schemas.ts`
+- `src/sync/roster-mapping.ts`
+- `src/sync/teams.ts`
+- `lib/db/repositories/sams-rosters-repository.ts`
+- `src/projections/team-roster.ts`
+- `packages/sams-provider-events/src/schemas.ts`
+- `packages/sams-provider-events/src/types.ts`
+- `.github/workflows/verify-and-deploy.yml`
+- `.github/workflows/destroy-branch-stacks.yml`
+- `.github/workflows/critical-path-label.yml`

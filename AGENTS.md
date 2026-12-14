@@ -53,3 +53,59 @@ This repository is configured as single-context: root `CONTEXT.md` and `docs/adr
 ### Consumer documentation
 
 Club-facing docs: root README, `docs/consumers/`, and `packages/sams-provider-events/README.md`. See [`src/AGENTS.md`](src/AGENTS.md) for scope and tone — keep maintainer workflow out of consumer-facing pages.
+
+## PR merge gate
+
+Order:
+
+1. **Implement, CI green.** Finish the change and wait until required checks pass.
+2. **Bugbot once when truly ready.** Comment `bugbot run` once when the PR is ready for review. Bugbot runs only when mentioned; never on an already-reviewed commit. Rerun only after a substantial fix.
+3. **Batch findings.** Collect all Bugbot and CI findings and fix them in one batch.
+4. **Independent review of the final commit.** A fresh, separate agent on the Auto model that did not write the code reviews the final commit. It posts a short report in the PR, with no personal names and no mention of who reviewed or wrote it, covering:
+   - what the PR does (including what the diff does not spell out)
+   - the safety fact (the one fact it is safe because of, marked proven by a test or script, or unproven)
+   - blast radius
+   - damage if wrong and who would notice
+   - complexity (`small` / `medium` / `large`, and whether it should have been split)
+   - door type (`two-way` = revert/redeploy undoes it; `one-way` = data migration or deletion, schema change, breaking API change, messages to users, production permissions)
+   - testing needed
+   - whether all Bugbot findings were handled
+   - verdict (`approve` or `changes needed`) plus risk tier
+
+   Changes needed → fix in one batch and rerun the review on the new final commit.
+
+5. **Merge or hand over by tier.**
+
+Risk tiers:
+
+- **Low** — two-way door with small blast radius: the Engineering agent may merge once CI is green, the review approves, and needed testing is done.
+- **High** — one-way door, large blast radius, or high complexity: hand to the owner, who merges.
+- **Critical path** — any change to auth and sign-in, payments and billing, permissions and roles, personal data, or secrets: an agent never merges it; the owner always merges; such PRs get the `critical-path` label.
+
+If Engineering and the reviewer disagree on the tier, the higher one wins.
+
+### Critical-path paths
+
+Keep this list identical to `.cursor/rules/pr-merge-gate.mdc` and `.github/workflows/critical-path-label.yml`:
+
+- `.env.schema` — Varlock secret schema (`SAMS_API_KEY`, alert email)
+- `env.d.ts` — generated sensitive env types from Varlock
+- `utils/sams-client.ts` — SAMS client constructed from the API key
+- `utils/github-oidc.ts` — GitHub Actions OIDC trust subjects and deploy role ARNs
+- `src/config/schema.ts` — SSM paths including `/sams-provider/sams/api-key` and runtime secret shape
+- `src/config/load.ts` — loads the SAMS API key SecureString from SSM
+- `src/cli/register.ts` — prod consumer registration and EventBridge delivery permissions
+- `lib/stacks/github-oidc.ts` — account IAM role GitHub Actions assumes to deploy
+- `lib/stacks/event.ts` — cross-account event delivery IAM role
+- `lib/stacks/sync.ts` — Lambda IAM grants for the SAMS API key SSM parameter
+- `lib/db/entities/sams/roster.ts` — stored player/official personal names
+- `lib/db/schemas.ts` — roster player/official schemas
+- `src/sync/roster-mapping.ts` — maps SAMS roster people into the read model
+- `src/sync/teams.ts` — roster fetch/map/upsert orchestration for player and official data
+- `lib/db/repositories/sams-rosters-repository.ts` — roster PII persistence
+- `src/projections/team-roster.ts` — roster projections published to consumers
+- `packages/sams-provider-events/src/schemas.ts` — consumer event schemas including roster people
+- `packages/sams-provider-events/src/types.ts` — consumer event types including roster people
+- `.github/workflows/verify-and-deploy.yml` — deploy job assumes `AWS_ROLE_ARN`
+- `.github/workflows/destroy-branch-stacks.yml` — destroy job assumes `AWS_ROLE_ARN`
+- `.github/workflows/critical-path-label.yml` — labeling gate itself; changes must be owner-merged
