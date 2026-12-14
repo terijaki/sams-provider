@@ -66,9 +66,17 @@ jobs:
 
               const matched = [];
               for (const file of files) {
+                const candidates = [file.filename];
+                if (file.previous_filename) {
+                  candidates.push(file.previous_filename);
+                }
                 for (const pattern of CRITICAL_PATH_GLOBS) {
-                  if (matchesGlob(file.filename, pattern)) {
-                    matched.push(file.filename);
+                  if (candidates.some((path) => matchesGlob(path, pattern))) {
+                    matched.push(
+                      file.previous_filename
+                        ? `${file.previous_filename} -> ${file.filename}`
+                        : file.filename,
+                    );
                     break;
                   }
                 }
@@ -88,13 +96,20 @@ jobs:
                 });
               } catch (error) {
                 if (error.status === 404) {
-                  await github.rest.issues.createLabel({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    name: labelName,
-                    color: "B60205",
-                    description: "Touches a critical path; owner merges",
-                  });
+                  try {
+                    await github.rest.issues.createLabel({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      name: labelName,
+                      color: "B60205",
+                      description: "Touches a critical path; owner merges",
+                    });
+                  } catch (createError) {
+                    // Concurrent runs may race to create the same label.
+                    if (createError.status !== 422) {
+                      throw createError;
+                    }
+                  }
                 } else {
                   throw error;
                 }
