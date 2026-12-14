@@ -152,7 +152,12 @@ function berlinOffsetMs(utcMs: number): number {
   return berlinAsUtc - utcMs;
 }
 
-function modelBerlinUtcMs(date: string, hours: number, minutes: number, seconds: number): number | null {
+function modelBerlinUtcMs(
+  date: string,
+  hours: number,
+  minutes: number,
+  seconds: number,
+): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!m) {
     return null;
@@ -377,8 +382,7 @@ function toPlanned(match: MatchH): PlannedMatch {
     uuid: match.uuid,
     date: match.omitDate ? null : DATE,
     time: renderTime(match.spelling, match.hour, match.minute),
-    leagueUuid:
-      match.league === "L1" ? "league-1" : match.league === "L2" ? "league-2" : null,
+    leagueUuid: match.league === "L1" ? "league-1" : match.league === "L2" ? "league-2" : null,
     locationUuid: match.venue === "none" ? null : venueKeyOf(match.venue),
     hasResult: match.hasResult,
     sportsclubUuids: [match.club],
@@ -436,10 +440,7 @@ function observeBlocks(
     })),
   );
   observe("dueCount", dueRefreshDecisions(decisions).length);
-  observe(
-    "includedUuids",
-    partition.flatMap((row) => row.matchUuids).sort(),
-  );
+  observe("includedUuids", partition.flatMap((row) => row.matchUuids).sort());
 
   for (const row of partition) {
     if (KNOWN_STATES.has(row.state)) {
@@ -451,11 +452,7 @@ function observeBlocks(
     if (row.matchUuids.length > 1 && row.timeKnown) {
       observe("reach", "shared-kickoff");
     }
-    if (
-      row.state === MatchRefreshState.settled &&
-      !row.allHaveResults &&
-      row.timeKnown
-    ) {
+    if (row.state === MatchRefreshState.settled && !row.allHaveResults && row.timeKnown) {
       observe("reach", "unfinished-settled");
     }
   }
@@ -546,7 +543,12 @@ function check(
     .filter((match) => match.omitDate || match.league === null)
     .map((match) => match.uuid)
     .sort();
-  const droppedCmp = differs("droppedUuids", "kickoff group", read("droppedUuids"), expectedDropped);
+  const droppedCmp = differs(
+    "droppedUuids",
+    "kickoff group",
+    read("droppedUuids"),
+    expectedDropped,
+  );
   if (droppedCmp) {
     return droppedCmp;
   }
@@ -565,9 +567,12 @@ function check(
     shouldRefreshRankings: b.shouldRefreshRankings,
     pollIntervalMinutes: b.pollIntervalMinutes,
     nextRefreshAfter: b.nextRefreshAfter,
-    id: [b.leagueUuid, b.date, b.venueKey, b.timeKnown ? b.scheduledStart : `__no-time__:${b.matchUuids[0]}`].join(
-      "|",
-    ),
+    id: [
+      b.leagueUuid,
+      b.date,
+      b.venueKey,
+      b.timeKnown ? b.scheduledStart : `__no-time__:${b.matchUuids[0]}`,
+    ].join("|"),
   }));
 
   // Kickoff grouping: same partition of match uuids / venue / league.
@@ -593,8 +598,10 @@ function check(
   }
 
   // Block ids must carry league, date, venue, and kickoff key.
-  const actualIds = ((partition ?? []) as Array<{ id?: string }>).map((b) => b.id).sort();
-  const expectedIds = expectedPartition.map((b) => b.id).sort();
+  const actualIds = ((partition ?? []) as Array<{ id?: string }>)
+    .map((b) => b.id ?? "")
+    .sort((a, b) => a.localeCompare(b));
+  const expectedIds = expectedPartition.map((b) => b.id).sort((a, b) => a.localeCompare(b));
   const idCmp = differs("partition", "kickoff group", actualIds, expectedIds);
   if (idCmp) {
     return idCmp;
@@ -687,9 +694,7 @@ function check(
     );
     const seen = new Set<string>();
     for (const uuids of actualRanking ?? []) {
-      const block = expected.blocks.find(
-        (b) => partitionKey(b.matchUuids) === partitionKey(uuids),
-      );
+      const block = expected.blocks.find((b) => partitionKey(b.matchUuids) === partitionKey(uuids));
       if (!block?.shouldRefreshRankings) {
         return {
           kind: "violation",
@@ -927,10 +932,7 @@ oracleProperty({
         name: "drop-missing-date",
         enters: ["dropped-incomplete", "active-window"],
         build: (): History => ({
-          matches: [
-            baseMatch({ uuid: "m0" }),
-            baseMatch({ uuid: "m1", omitDate: true }),
-          ],
+          matches: [baseMatch({ uuid: "m0" }), baseMatch({ uuid: "m1", omitDate: true })],
           nowOffsetMinutes: 30,
           preferIndex: -1,
           preferAll: false,
@@ -940,10 +942,7 @@ oracleProperty({
         name: "drop-missing-league",
         enters: ["dropped-incomplete", "active-window"],
         build: (): History => ({
-          matches: [
-            baseMatch({ uuid: "m0" }),
-            baseMatch({ uuid: "m1", league: null }),
-          ],
+          matches: [baseMatch({ uuid: "m0" }), baseMatch({ uuid: "m1", league: null })],
           nowOffsetMinutes: 30,
           preferIndex: -1,
           preferAll: false,
