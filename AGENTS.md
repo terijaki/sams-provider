@@ -101,8 +101,11 @@ Keep this list identical to `.cursor/rules/pr-merge-gate.mdc` and `.github/workf
 - `lib/db/entities/sams/roster.ts` — stored player/official personal names
 - `lib/db/schemas.ts` — roster player/official schemas
 - `src/sync/roster-mapping.ts` — maps SAMS roster people into the read model
+- `src/sync/teams.ts` — roster fetch/map/upsert orchestration for player and official data
+- `lib/db/repositories/sams-rosters-repository.ts` — roster PII persistence
 - `src/projections/team-roster.ts` — roster projections published to consumers
 - `packages/sams-provider-events/src/schemas.ts` — consumer event schemas including roster people
 - `packages/sams-provider-events/src/types.ts` — consumer event types including roster people
 - `.github/workflows/verify-and-deploy.yml` — deploy job assumes `AWS_ROLE_ARN`
 - `.github/workflows/destroy-branch-stacks.yml` — destroy job assumes `AWS_ROLE_ARN`
+- `.github/workflows/critical-path-label.yml` — labeling gate itself; changes must be owner-merged

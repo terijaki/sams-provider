@@ -28,8 +28,11 @@ Identical to `AGENTS.md` and `.github/workflows/critical-path-label.yml`:
 - `lib/db/entities/sams/roster.ts`
 - `lib/db/schemas.ts`
 - `src/sync/roster-mapping.ts`
+- `src/sync/teams.ts`
+- `lib/db/repositories/sams-rosters-repository.ts`
 - `src/projections/team-roster.ts`
 - `packages/sams-provider-events/src/schemas.ts`
 - `packages/sams-provider-events/src/types.ts`
 - `.github/workflows/verify-and-deploy.yml`
 - `.github/workflows/destroy-branch-stacks.yml`
+- `.github/workflows/critical-path-label.yml`
