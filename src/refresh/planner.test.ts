@@ -30,9 +30,39 @@ describe("match refresh planner", () => {
     expect(sequential?.matchUuids).toEqual(["m1", "m2"]);
   });
 
-  it("throws RangeError when building blocks with unparseable date/time", () => {
-    expect(() => buildMatchBlocks([{ ...baseMatch, date: "not-a-date" }])).toThrow(RangeError);
+  it("keeps unparseable date/time matches as unpollable blocks without throwing", () => {
+    const blocks = buildMatchBlocks([{ ...baseMatch, date: "not-a-date" }]);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.scheduledStart).toBe("Invalid Date");
+    const [decision] = planMatchRefresh({
+      blocks,
+      now: new Date("2026-08-27T14:30:00.000Z"),
+      policy: DEFAULT_MATCH_REFRESH_POLICY,
+    });
+    expect(decision?.shouldRefreshMatches).toBe(false);
   });
+
+  it("groups the same Berlin kickoff when time strings differ", () => {
+    const blocks = buildMatchBlocks([
+      baseMatch,
+      { ...baseMatch, uuid: "m2", time: "14:00:00" },
+    ]);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.matchUuids).toEqual(["m1", "m2"]);
+  });
+
+  it("does not invent midnight for a missing time", () => {
+    const blocks = buildMatchBlocks([{ ...baseMatch, time: null }]);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.scheduledStart).toBe("Invalid Date");
+    const [decision] = planMatchRefresh({
+      blocks,
+      now: new Date("2026-08-27T14:30:00.000Z"),
+      policy: DEFAULT_MATCH_REFRESH_POLICY,
+    });
+    expect(decision?.shouldRefreshMatches).toBe(false);
+  });
+
 
   it("does not throw when scheduled start is unparseable and leaves the block unpollable", () => {
     const blocks = [

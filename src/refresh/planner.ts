@@ -1,10 +1,13 @@
 import {
   addMinutes,
-  berlinMatchWallClockToIso,
   diffMinutes,
+  isInvalidDate,
+  parseBerlinMatchWallClock,
   parseIsoInstant,
 } from "../date/wall-clock";
 import type { MatchRefreshPolicy } from "../config/schema";
+
+const UNKNOWN_SCHEDULED_START = "Invalid Date";
 
 export const MatchRefreshState = {
   scheduledFuture: "scheduled-future",
@@ -48,41 +51,78 @@ export type RefreshDecision = {
   nextRefreshAfter: string | null;
 };
 
+function matchKickoffKey(match: PlannedMatch): {
+  idPart: string;
+  scheduledStart: string;
+} {
+  const time = match.time;
+  if (time == null || time === "") {
+    return {
+      idPart: `__no-time__:${match.uuid}`,
+      scheduledStart: UNKNOWN_SCHEDULED_START,
+    };
+  }
+  const parsed = parseBerlinMatchWallClock(match.date ?? "", time);
+  if (isInvalidDate(parsed)) {
+    return {
+      idPart: `__no-time__:${match.uuid}`,
+      scheduledStart: UNKNOWN_SCHEDULED_START,
+    };
+  }
+  const iso = parsed.toISOString();
+  return { idPart: iso, scheduledStart: iso };
+}
+
+type DatedMatch = PlannedMatch & { date: string; leagueUuid: string };
+
+function asDatedMatch(match: PlannedMatch): DatedMatch | null {
+  if (!match.date || !match.leagueUuid) {
+    return null;
+  }
+  return { ...match, date: match.date, leagueUuid: match.leagueUuid };
+}
+
 export function buildMatchBlocks(matches: PlannedMatch[]): MatchBlock[] {
-  const groups = new Map<string, PlannedMatch[]>();
+  const groups = new Map<string, { matches: DatedMatch[]; scheduledStart: string }>();
   for (const match of matches) {
-    if (!match.date || !match.leagueUuid) {
+    const dated = asDatedMatch(match);
+    if (!dated) {
       continue;
     }
-    const venueKey = match.locationUuid ?? "unknown";
-    const scheduledStart = match.time ?? "00:00";
+    const venueKey = dated.locationUuid ?? "unknown";
+    const kickoff = matchKickoffKey(dated);
     const id = matchBlockId({
-      leagueUuid: match.leagueUuid,
-      date: match.date,
+      leagueUuid: dated.leagueUuid,
+      date: dated.date,
       venueKey,
-      scheduledStart,
+      scheduledStart: kickoff.idPart,
     });
-    const existing = groups.get(id) ?? [];
-    existing.push(match);
-    groups.set(id, existing);
+    const existing = groups.get(id);
+    if (existing) {
+      existing.matches.push(dated);
+    } else {
+      groups.set(id, { matches: [dated], scheduledStart: kickoff.scheduledStart });
+    }
   }
 
   const blocks: MatchBlock[] = [];
   for (const [id, grouped] of groups) {
-    const first = grouped[0];
-    if (!first?.leagueUuid || !first.date) {
+    const first = grouped.matches[0];
+    if (!first) {
       continue;
     }
-    const sportsclubUuids = [...new Set(grouped.flatMap((match) => match.sportsclubUuids))].sort();
+    const sportsclubUuids = [
+      ...new Set(grouped.matches.flatMap((match) => match.sportsclubUuids)),
+    ].sort();
     blocks.push({
       id,
       leagueUuid: first.leagueUuid,
       date: first.date,
       venueKey: first.locationUuid ?? "unknown",
-      scheduledStart: berlinMatchWallClockToIso(first.date, first.time ?? "00:00"),
-      matchUuids: grouped.map((match) => match.uuid),
+      scheduledStart: grouped.scheduledStart,
+      matchUuids: grouped.matches.map((match) => match.uuid),
       sportsclubUuids,
-      allHaveResults: grouped.every((match) => match.hasResult),
+      allHaveResults: grouped.matches.every((match) => match.hasResult),
     });
   }
   return blocks;
@@ -146,6 +186,17 @@ function decideBlock(args: {
   policy: MatchRefreshPolicy;
 }): RefreshDecision {
   const start = parseIsoInstant(args.block.scheduledStart);
+  if (isInvalidDate(start)) {
+    return {
+      matchBlockId: args.block.id,
+      leagueUuid: args.block.leagueUuid,
+      state: MatchRefreshState.scheduledFuture,
+      shouldRefreshMatches: false,
+      shouldRefreshRankings: false,
+      pollIntervalMinutes: null,
+      nextRefreshAfter: null,
+    };
+  }
   const hoursUntilStart = diffMinutes(start, args.now) / 60;
   const hoursAfterStart = diffMinutes(args.now, start) / 60;
   const sequential = args.block.matchUuids.length > 1;

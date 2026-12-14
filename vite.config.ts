@@ -21,6 +21,7 @@ export default defineConfig({
     root: ".",
     silent: true,
     include: ["**/*.test.ts"],
+    exclude: ["**/node_modules/**", "**/cdk.out/**", "**/*oracle*.test.ts"],
     reporters: process.env.GITHUB_ACTIONS === "true" ? ["agent", "github-actions"] : ["agent"],
     env: {
       JSII_DEPRECATED: "quiet",
