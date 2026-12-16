@@ -26,16 +26,16 @@
  *
  * Laws. For every set of matches that share league, date, venue, and the same
  * Berlin kickoff instant, they form one block, even when the listed time strings
- * differ (Decision by Björn Kohnen (GitHub terijaki), 2026-12-14: same group)
+ * differ (Owner decision, 2026-12-14: same group)
  * (kickoff group). For every match with a missing or unusable time, building
  * blocks does not throw, the match still appears in a block, and adaptive
- * refresh does not poll that block (Decision by Björn Kohnen (GitHub terijaki),
+ * refresh does not poll that block (Owner decision,
  * 2026-12-14: keep the match, no fake kickoff, no adaptive poll) (unknown time).
  * For every block, `now`, and default policy, the refresh decision follows the
  * windows: no poll more than 24h before kickoff; pre-match / approaching /
  * active / sequential / recently-finished / settled with the documented poll
  * minutes and ranking flags; after the active window, polling stops even when
- * results are still missing (Decision by Björn Kohnen (GitHub terijaki),
+ * results are still missing (Owner decision,
  * 2026-12-14: stop; weekly snapshot is the backstop) (refresh windows). For
  * every set of ranking-due decisions, `rankingDueLeagueDecisions` returns one
  * per league and prefers a selected block id when asked (ranking pick).
@@ -797,7 +797,7 @@ oracleProperty({
     statement:
       "For every planned match set and clock offset under the default policy, buildMatchBlocks partitions by Berlin kickoff (not raw time spelling), unknown times stay unpollable without throwing, planMatchRefresh follows the refresh windows including unfinished settle, and rankingDueLeagueDecisions keeps one pick per league.",
     authority:
-      "CONTEXT.md match block; docs/sync.md adaptive live window; Decision by Björn Kohnen (GitHub terijaki), 2026-12-14: same kickoff group, unknown time option A, stop after live window",
+      "CONTEXT.md match block; docs/sync.md adaptive live window; Owner decision, 2026-12-14: same kickoff group, unknown time option A, stop after live window",
     limits:
       "Default MatchRefreshPolicy only; does not own refresh-matches orchestration or snapshot mode; model Berlin math is independent Intl code in this file.",
   },
