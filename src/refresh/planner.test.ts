@@ -43,10 +43,7 @@ describe("match refresh planner", () => {
   });
 
   it("groups the same Berlin kickoff when time strings differ", () => {
-    const blocks = buildMatchBlocks([
-      baseMatch,
-      { ...baseMatch, uuid: "m2", time: "14:00:00" },
-    ]);
+    const blocks = buildMatchBlocks([baseMatch, { ...baseMatch, uuid: "m2", time: "14:00:00" }]);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]?.matchUuids).toEqual(["m1", "m2"]);
   });
@@ -62,7 +59,6 @@ describe("match refresh planner", () => {
     });
     expect(decision?.shouldRefreshMatches).toBe(false);
   });
-
 
   it("does not throw when scheduled start is unparseable and leaves the block unpollable", () => {
     const blocks = [
