@@ -669,31 +669,69 @@ describe("refreshMatchesAndRankings", () => {
     const competitionDetailCalls: string[] = [];
     const rankingCalls: string[] = [];
     const publisher = new InMemoryEventPublisher();
-    const repos = memoryRepos([
-      storedMatch({
-        uuid: "cup-match-due",
-        date: "2026-08-30",
-        time: "10:00",
-        series: "competition",
-        competitionUuid,
-        competitionName: "Pokal",
-        leagueUuid: undefined,
-        locationUuid: "venue-cup",
-        sportsclubUuids: [clubUuid, "club-2"],
-        hasResult: false,
-        rawJson: JSON.stringify({
-          ...rawCupMatch,
+    const repos = memoryRepos(
+      [
+        storedMatch({
+          uuid: "cup-match-due",
+          date: "2026-08-30",
+          time: "10:00",
           series: "competition",
+          competitionUuid,
           competitionName: "Pokal",
+          leagueUuid: undefined,
+          locationUuid: "venue-cup",
+          sportsclubUuids: [clubUuid, "club-2"],
+          hasResult: false,
+          rawJson: JSON.stringify({
+            ...rawCupMatch,
+            series: "competition",
+            competitionName: "Pokal",
+          }),
         }),
-      }),
-    ]);
+      ],
+      {
+        clubs: [
+          clubRow(),
+          clubRow({
+            sportsclubUuid: "club-2",
+            name: "Opponent Club",
+            nameSlug: "opponent-club",
+            logoS3Key: "sams-logos/club-2.webp",
+          }),
+        ],
+      },
+    );
 
     await refreshMatchesAndRankings({
       sams: samsClient({
         rankingCalls,
         competitionDetailCalls,
-        competitionListContent: [rawCupMatch],
+        // Detail payloads can omit sportsclubUuid; refresh must re-enrich via /teams/{uuid}.
+        competitionListContent: [
+          {
+            ...rawCupMatch,
+            _embedded: {
+              team1: { uuid: "cup-own", name: "Example Cup" },
+              team2: { uuid: "cup-opp", name: "Opp Cup" },
+            },
+          },
+        ],
+        teamByUuid: {
+          "cup-own": {
+            uuid: "cup-own",
+            name: "Example Cup",
+            sportsclubUuid: clubUuid,
+            associationUuid: "assoc-1",
+            masterTeamUuid: "team-1",
+          },
+          "cup-opp": {
+            uuid: "cup-opp",
+            name: "Opp Cup",
+            sportsclubUuid: "club-2",
+            associationUuid: "assoc-1",
+            masterTeamUuid: "team-2",
+          },
+        },
       }),
       repos,
       publisher,
@@ -718,5 +756,16 @@ describe("refreshMatchesAndRankings", () => {
     expect(blockEvent.payload.competitionName).toBe("Pokal");
     expect(blockEvent.payload.leagueUuid).toBeUndefined();
     expect(blockEvent.payload.matches[0]?.series).toBe("competition");
+    expect(blockEvent.payload.matches[0]?.team1.sportsclubUuid).toBe(clubUuid);
+    expect(blockEvent.payload.matches[0]?.team2.sportsclubUuid).toBe("club-2");
+    expect(blockEvent.payload.matches[0]?.team1.logoUrl).toBe(
+      "https://cdn.example/sams-logos/club-1.png",
+    );
+    expect(blockEvent.payload.matches[0]?.team2.logoUrl).toBe(
+      "https://cdn.example/sams-logos/club-2.webp",
+    );
+
+    const stored = (await repos.matches.listAll()).find((match) => match.uuid === "cup-match-due");
+    expect(stored?.sportsclubUuids.sort()).toEqual([clubUuid, "club-2"].sort());
   });
 });

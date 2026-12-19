@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { SamsMatchInput, SamsTeamInput } from "@lib/db/schemas";
 import {
+  enrichCompetitionMatchSides,
   fetchCompetitionScheduleForClubs,
   type CompetitionMatchRepos,
   type CompetitionMatchSams,
@@ -171,6 +172,51 @@ describe("competition match sync", () => {
     expect(parent?.seasonalAliases).toEqual([{ uuid: cupOwn, seasonUuid, competitionUuid }]);
     expect(repos.teamsList.some((item) => item.uuid === cupOwn)).toBe(false);
     expect(repos.teamsList.some((item) => item.uuid === cupOpp)).toBe(false);
+  });
+
+  it("re-enriches sportsclubUuid from team lookup when match detail omits it", async () => {
+    const sams: CompetitionMatchSams = {
+      getAllCompetitionMatchesWithFilter: async () => ({ data: { content: [], last: true } }),
+      getCompetitionMatchByUuid: async () => ({ data: undefined }),
+      getCompetitionByUuid: async () => ({ data: undefined }),
+      getTeamByUuid: async ({ path }) => {
+        if (path.uuid === "cup-own") {
+          return {
+            data: {
+              uuid: "cup-own",
+              name: "Own Cup",
+              sportsclubUuid: clubUuid,
+              masterTeamUuid: "team-1",
+            },
+          };
+        }
+        return {
+          data: {
+            uuid: "cup-opp",
+            name: "Opp Cup",
+            sportsclubUuid: "club-2",
+            masterTeamUuid: "team-2",
+          },
+        };
+      },
+    };
+
+    const sides = await enrichCompetitionMatchSides({
+      sams,
+      match: {
+        uuid: "cup-match-1",
+        _embedded: {
+          team1: { uuid: "cup-own", name: "Own Cup" },
+          team2: { uuid: "cup-opp", name: "Opp Cup" },
+        },
+      },
+      teamByUuidCache: new Map(),
+      sleep: async () => {},
+    });
+
+    expect(sides.sportsclubUuids.sort()).toEqual([clubUuid, "club-2"].sort());
+    expect(sides._embedded.team1?.sportsclubUuid).toBe(clubUuid);
+    expect(sides._embedded.team2?.sportsclubUuid).toBe("club-2");
   });
 
   it("preserves current-season aliases when league teams are re-synced", () => {

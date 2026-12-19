@@ -26,8 +26,11 @@ import { publicLogoUrl } from "../logos/preserve";
 import { buildClubSeasonTeamsProjection } from "../projections/club-season-teams";
 import { unwrapSamsResult } from "../sams/result";
 import {
+  enrichCompetitionMatchSides,
   fetchCompetitionScheduleForClubs,
+  recordRegisteredCupAliases,
   type CompetitionMatchSams,
+  type ResolvedCupTeam,
 } from "../sync/competition-matches";
 import type { SamsMatchInput, SamsSyncMetaInput, SamsTeamInput } from "@lib/db/schemas";
 import type { SamsMatchUpsertInput } from "@lib/db/repositories/sams-matches-repository";
@@ -241,6 +244,10 @@ export async function refreshMatchesAndRankings(args: {
     }
 
     const rawMatches: SamsLeagueMatch[] = [];
+    const storedByUuid = new Map(
+      (await args.repos.matches.listAll()).map((match) => [match.uuid, match]),
+    );
+    const teamByUuidCache = new Map<string, ResolvedCupTeam>();
     for (const matchUuid of block.matchUuids) {
       const detail = await fetchMatchDetail({
         sams: args.sams,
@@ -250,22 +257,68 @@ export async function refreshMatchesAndRankings(args: {
       if (!detail?.uuid) {
         continue;
       }
-      const sportsclubUuids = [
+
+      let sportsclubUuids = [
         ...new Set(
           [detail._embedded?.team1?.sportsclubUuid, detail._embedded?.team2?.sportsclubUuid].filter(
             (uuid): uuid is string => !!uuid,
           ),
         ),
       ];
-      const enriched =
+      let enriched: SamsLeagueMatch =
         block.series === "competition"
           ? {
               ...detail,
-              series: "competition" as const,
+              series: "competition",
               ...(block.competitionUuid ? { competitionUuid: block.competitionUuid } : {}),
               ...(block.competitionName ? { competitionName: block.competitionName } : {}),
             }
-          : { ...detail, series: "league" as const };
+          : { ...detail, series: "league" };
+
+      if (block.series === "competition") {
+        const previous = storedByUuid.get(matchUuid);
+        const previousEmbedded = parseStoredCompetitionEmbedded(previous?.rawJson);
+        const sides = await enrichCompetitionMatchSides({
+          sams: args.sams,
+          match: {
+            uuid: detail.uuid,
+            date: detail.date,
+            time: detail.time,
+            competitionUuid: detail.competitionUuid ?? block.competitionUuid,
+            seasonUuid: detail.seasonUuid,
+            host: detail.host,
+            location: detail.location ? { uuid: detail.location.uuid } : undefined,
+            _embedded: detail._embedded,
+            results: detail.results,
+          },
+          teamByUuidCache,
+          sleep,
+          previousEmbedded,
+        });
+        sportsclubUuids =
+          sides.sportsclubUuids.length > 0
+            ? sides.sportsclubUuids
+            : (previous?.sportsclubUuids ?? sportsclubUuids);
+        enriched = {
+          ...enriched,
+          _embedded: toSamsLeagueMatchShape({
+            uuid: detail.uuid,
+            _embedded: sides._embedded,
+          })._embedded,
+        };
+        const seasonUuid =
+          detail.seasonUuid ?? previous?.seasonUuid ?? (await resolveCurrentSeason(args))?.uuid;
+        if (seasonUuid) {
+          await recordRegisteredCupAliases({
+            repos: args.repos,
+            sides: [sides.team1, sides.team2],
+            registeredClubUuids,
+            seasonUuid,
+            competitionUuid: block.competitionUuid,
+          });
+        }
+      }
+
       await args.repos.matches.upsert({
         uuid: detail.uuid,
         series: block.series,
@@ -601,6 +654,36 @@ async function fetchMatchDetail(args: {
     return undefined;
   }
   return data;
+}
+
+function parseStoredCompetitionEmbedded(rawJson: string | undefined):
+  | {
+      team1?: { uuid?: string | null; name?: string | null; sportsclubUuid?: string | null } | null;
+      team2?: { uuid?: string | null; name?: string | null; sportsclubUuid?: string | null } | null;
+    }
+  | undefined {
+  if (!rawJson) {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(rawJson) as {
+      _embedded?: {
+        team1?: {
+          uuid?: string | null;
+          name?: string | null;
+          sportsclubUuid?: string | null;
+        } | null;
+        team2?: {
+          uuid?: string | null;
+          name?: string | null;
+          sportsclubUuid?: string | null;
+        } | null;
+      } | null;
+    };
+    return parsed._embedded ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function toSamsLeagueMatchShape(match: {

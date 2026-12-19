@@ -170,73 +170,28 @@ export async function upsertCompetitionMatch(args: {
       })
     : undefined;
 
-  const team1 = await resolveCupTeamSide({
+  const enrichedSides = await enrichCompetitionMatchSides({
     sams: args.sams,
-    side: args.match._embedded?.team1 ?? undefined,
-    cache: args.teamByUuidCache,
+    match: args.match,
+    teamByUuidCache: args.teamByUuidCache,
     sleep: args.sleep,
   });
-  const team2 = await resolveCupTeamSide({
-    sams: args.sams,
-    side: args.match._embedded?.team2 ?? undefined,
-    cache: args.teamByUuidCache,
-    sleep: args.sleep,
+  const { team1, team2, sportsclubUuids } = enrichedSides;
+
+  const aliasUpdatedParentUuids = await recordRegisteredCupAliases({
+    repos: args.repos,
+    sides: [team1, team2],
+    registeredClubUuids: args.registeredClubUuids,
+    seasonUuid: args.seasonUuid,
+    competitionUuid,
   });
-
-  const sportsclubUuids = [
-    ...new Set(
-      [team1?.sportsclubUuid, team2?.sportsclubUuid].filter((uuid): uuid is string => !!uuid),
-    ),
-  ];
-
-  const aliasUpdatedParentUuids: string[] = [];
-  for (const side of [team1, team2]) {
-    if (!side?.uuid || !side.sportsclubUuid || !side.masterTeamUuid) {
-      continue;
-    }
-    if (!args.registeredClubUuids.has(side.sportsclubUuid)) {
-      continue;
-    }
-    const updated = await upsertSeasonalAliasOnParent({
-      repos: args.repos,
-      parentTeamUuid: side.masterTeamUuid,
-      alias: {
-        uuid: side.uuid,
-        seasonUuid: args.seasonUuid,
-        ...(competitionUuid ? { competitionUuid } : {}),
-      },
-    });
-    if (updated) {
-      aliasUpdatedParentUuids.push(updated.uuid);
-    }
-  }
 
   const enriched = {
     ...args.match,
     series: "competition" as const,
     ...(competitionUuid ? { competitionUuid } : {}),
     ...(competitionName ? { competitionName } : {}),
-    _embedded: {
-      ...args.match._embedded,
-      ...(team1
-        ? {
-            team1: {
-              uuid: team1.uuid,
-              name: team1.name ?? args.match._embedded?.team1?.name ?? team1.uuid,
-              ...(team1.sportsclubUuid ? { sportsclubUuid: team1.sportsclubUuid } : {}),
-            },
-          }
-        : {}),
-      ...(team2
-        ? {
-            team2: {
-              uuid: team2.uuid,
-              name: team2.name ?? args.match._embedded?.team2?.name ?? team2.uuid,
-              ...(team2.sportsclubUuid ? { sportsclubUuid: team2.sportsclubUuid } : {}),
-            },
-          }
-        : {}),
-    },
+    _embedded: enrichedSides._embedded,
   };
 
   await args.repos.matches.upsert({
@@ -271,6 +226,135 @@ export async function upsertCompetitionMatch(args: {
     },
     aliasUpdatedParentUuids,
   };
+}
+
+export type EnrichedCompetitionSides = {
+  team1?: ResolvedCupTeam;
+  team2?: ResolvedCupTeam;
+  sportsclubUuids: string[];
+  _embedded: NonNullable<CompetitionMatchListItem["_embedded"]>;
+};
+
+/** Resolve cup match sides via `/teams/{uuid}` so sportsclubUuid survives thin SAMS payloads. */
+export async function enrichCompetitionMatchSides(args: {
+  sams: CompetitionMatchSams;
+  match: CompetitionMatchListItem;
+  teamByUuidCache: Map<string, ResolvedCupTeam>;
+  sleep: (ms: number) => Promise<void>;
+  previousEmbedded?: CompetitionMatchListItem["_embedded"];
+}): Promise<EnrichedCompetitionSides> {
+  const team1 = await resolveCupTeamSide({
+    sams: args.sams,
+    side: args.match._embedded?.team1 ?? args.previousEmbedded?.team1 ?? undefined,
+    cache: args.teamByUuidCache,
+    sleep: args.sleep,
+  });
+  const team2 = await resolveCupTeamSide({
+    sams: args.sams,
+    side: args.match._embedded?.team2 ?? args.previousEmbedded?.team2 ?? undefined,
+    cache: args.teamByUuidCache,
+    sleep: args.sleep,
+  });
+
+  const withPreviousClub = (
+    side: ResolvedCupTeam | undefined,
+    previous:
+      | {
+          sportsclubUuid?: string | null;
+        }
+      | null
+      | undefined,
+  ): ResolvedCupTeam | undefined => {
+    if (!side) {
+      return undefined;
+    }
+    if (side.sportsclubUuid) {
+      return side;
+    }
+    const previousClub = previous?.sportsclubUuid?.trim() || undefined;
+    return previousClub ? { ...side, sportsclubUuid: previousClub } : side;
+  };
+
+  const resolvedTeam1 = withPreviousClub(team1, args.previousEmbedded?.team1 ?? undefined);
+  const resolvedTeam2 = withPreviousClub(team2, args.previousEmbedded?.team2 ?? undefined);
+
+  const sportsclubUuids = [
+    ...new Set(
+      [resolvedTeam1?.sportsclubUuid, resolvedTeam2?.sportsclubUuid].filter(
+        (uuid): uuid is string => !!uuid,
+      ),
+    ),
+  ];
+
+  return {
+    ...(resolvedTeam1 ? { team1: resolvedTeam1 } : {}),
+    ...(resolvedTeam2 ? { team2: resolvedTeam2 } : {}),
+    sportsclubUuids,
+    _embedded: {
+      ...args.match._embedded,
+      ...(resolvedTeam1
+        ? {
+            team1: {
+              uuid: resolvedTeam1.uuid,
+              name:
+                resolvedTeam1.name ??
+                args.match._embedded?.team1?.name ??
+                args.previousEmbedded?.team1?.name ??
+                resolvedTeam1.uuid,
+              ...(resolvedTeam1.sportsclubUuid
+                ? { sportsclubUuid: resolvedTeam1.sportsclubUuid }
+                : {}),
+            },
+          }
+        : {}),
+      ...(resolvedTeam2
+        ? {
+            team2: {
+              uuid: resolvedTeam2.uuid,
+              name:
+                resolvedTeam2.name ??
+                args.match._embedded?.team2?.name ??
+                args.previousEmbedded?.team2?.name ??
+                resolvedTeam2.uuid,
+              ...(resolvedTeam2.sportsclubUuid
+                ? { sportsclubUuid: resolvedTeam2.sportsclubUuid }
+                : {}),
+            },
+          }
+        : {}),
+    },
+  };
+}
+
+export async function recordRegisteredCupAliases(args: {
+  repos: TeamAliasRepos;
+  sides: Array<ResolvedCupTeam | undefined>;
+  registeredClubUuids: ReadonlySet<string>;
+  seasonUuid: string;
+  competitionUuid?: string;
+}): Promise<string[]> {
+  const aliasUpdatedParentUuids: string[] = [];
+  for (const side of args.sides) {
+    if (!side?.uuid || !side.sportsclubUuid || !side.masterTeamUuid) {
+      continue;
+    }
+    if (!args.registeredClubUuids.has(side.sportsclubUuid)) {
+      continue;
+    }
+    const updated = await upsertSeasonalAliasOnParent({
+      repos: args.repos,
+      parentTeamUuid: side.masterTeamUuid,
+      alias: {
+        uuid: side.uuid,
+        seasonUuid: args.seasonUuid,
+        ...(args.competitionUuid ? { competitionUuid: args.competitionUuid } : {}),
+      },
+    });
+    if (updated) {
+      aliasUpdatedParentUuids.push(updated.uuid);
+    }
+  }
+  return aliasUpdatedParentUuids;
 }
 
 export async function resolveCupTeamSide(args: {
