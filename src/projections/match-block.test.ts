@@ -81,6 +81,7 @@ describe("match-block projection", () => {
         uuid: "match-1",
         date: "2026-09-01",
         time: "18:00",
+        series: "league",
         leagueUuid: "league-1",
         seasonUuid: "season-1",
         team1: {
@@ -107,6 +108,55 @@ describe("match-block projection", () => {
           ],
         },
         hasResult: true,
+      },
+    ]);
+  });
+
+  it("projects competition matches with series, competition name, and logos for both sides", async () => {
+    const matches = await buildMatchBlockProjection({
+      matches: [
+        samsMatch({
+          uuid: "cup-1",
+          series: "competition",
+          leagueUuid: null,
+          competitionUuid: "competition-1",
+          competitionName: "Pokal",
+          _embedded: {
+            team1: { uuid: "cup-own", name: "Own Cup", sportsclubUuid: "club-1" },
+            team2: { uuid: "cup-opp", name: "Opp Cup", sportsclubUuid: "club-2" },
+          },
+        }),
+      ],
+      repos: repos([
+        club({ sportsclubUuid: "club-1", logoS3Key: "sams-logos/club-1.png" }),
+        club({ sportsclubUuid: "club-2", logoS3Key: "sams-logos/club-2.webp" }),
+      ]),
+      publicLogoBaseUrl,
+    });
+
+    expect(matches).toEqual([
+      {
+        uuid: "cup-1",
+        date: "2026-09-01",
+        time: "18:00",
+        series: "competition",
+        competitionUuid: "competition-1",
+        competitionName: "Pokal",
+        seasonUuid: "season-1",
+        team1: {
+          uuid: "cup-own",
+          name: "Own Cup",
+          sportsclubUuid: "club-1",
+          logoUrl: "https://cdn.example/sams-logos/club-1.png",
+        },
+        team2: {
+          uuid: "cup-opp",
+          name: "Opp Cup",
+          sportsclubUuid: "club-2",
+          logoUrl: "https://cdn.example/sams-logos/club-2.webp",
+        },
+        location: { uuid: "venue-1", name: "Sports Hall" },
+        hasResult: false,
       },
     ]);
   });

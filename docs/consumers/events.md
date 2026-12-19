@@ -56,14 +56,17 @@ Every event shares this shape (`SamsEvent`):
 
 ### Team
 
-| Field                  | Type    | Description                |
-| ---------------------- | ------- | -------------------------- |
-| `uuid`                 | string  | Team UUID                  |
-| `name`                 | string  | Team display name          |
-| `slug`                 | string  | URL-safe slug              |
-| `leagueUuid`           | string  | League UUID                |
-| `leagueName`           | string  | League display name        |
-| `leagueHierarchyLevel` | number? | League tier when available |
+| Field                  | Type                 | Description                                                                                          |
+| ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `uuid`                 | string               | Team UUID (parent league team)                                                                       |
+| `name`                 | string               | Team display name                                                                                    |
+| `slug`                 | string               | URL-safe slug                                                                                        |
+| `leagueUuid`           | string               | League UUID                                                                                          |
+| `leagueName`           | string               | League display name                                                                                  |
+| `leagueHierarchyLevel` | number?              | League tier when available                                                                           |
+| `aliases`              | TeamSeasonalAlias[]? | Cup/tournament team UUIDs that resolve to this league team for a season (for logo/team UUID lookups) |
+
+**TeamSeasonalAlias:** `uuid` (cup team UUID), `seasonUuid`, optional `competitionUuid`.
 
 ### Season (nested)
 
@@ -75,18 +78,21 @@ Every event shares this shape (`SamsEvent`):
 
 ### Match
 
-| Field            | Type           | Description                                                                                                   |
-| ---------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
-| `uuid`           | string         | Match UUID                                                                                                    |
-| `date`           | string?        | Match day as `YYYY-MM-DD` or `dd.MM.yyyy` (German local calendar date; stored verbatim from SAMS)             |
-| `time`           | string?        | Scheduled start time as `H:mm` or `HH:mm` (optional seconds); **Europe/Berlin local wall clock**, not UTC     |
-| `leagueUuid`     | string?        | League UUID                                                                                                   |
-| `seasonUuid`     | string?        | Season UUID                                                                                                   |
-| `team1`, `team2` | MatchTeam      | First- and second-listed sides: `uuid`, `name`, optional `sportsclubUuid`, optional `logoUrl` (not home/away) |
-| `host`           | string \| null | Hosting team UUID (match host / Ausrichter), when SAMS provides it; distinct from `team1`/`team2`             |
-| `location`       | object?        | `uuid`, optional `name`, optional `street`, `postal`, `city`, `country`                                       |
-| `result`         | object?        | Winner, set/ball points, optional `sets[]` with per-set results                                               |
-| `hasResult`      | boolean        | Whether a final result exists                                                                                 |
+| Field             | Type                           | Description                                                                                                   |
+| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `uuid`            | string                         | Match UUID                                                                                                    |
+| `date`            | string?                        | Match day as `YYYY-MM-DD` or `dd.MM.yyyy` (German local calendar date; stored verbatim from SAMS)             |
+| `time`            | string?                        | Scheduled start time as `H:mm` or `HH:mm` (optional seconds); **Europe/Berlin local wall clock**, not UTC     |
+| `series`          | `"league"` \| `"competition"`? | Omitted/`league` for league fixtures; `competition` for cup/tournament matches                                |
+| `leagueUuid`      | string?                        | League UUID (league matches)                                                                                  |
+| `competitionUuid` | string?                        | Competition UUID (cup/tournament matches)                                                                     |
+| `competitionName` | string?                        | Competition display name when known (for example `Pokal`)                                                     |
+| `seasonUuid`      | string?                        | Season UUID                                                                                                   |
+| `team1`, `team2`  | MatchTeam                      | First- and second-listed sides: `uuid`, `name`, optional `sportsclubUuid`, optional `logoUrl` (not home/away) |
+| `host`            | string \| null                 | Hosting team UUID (match host / Ausrichter), when SAMS provides it; distinct from `team1`/`team2`             |
+| `location`        | object?                        | `uuid`, optional `name`, optional `street`, `postal`, `city`, `country`                                       |
+| `result`          | object?                        | Winner, set/ball points, optional `sets[]` with per-set results                                               |
+| `hasResult`       | boolean                        | Whether a final result exists                                                                                 |
 
 When the provider converts `date` and `time` to UTC for refresh and schedule windows, spring-forward gap times (for example `02:30` on the EU DST start Sunday) are pinned to the post-transition offset (CEST), and ambiguous fall-back overlap times are pinned to the second occurrence (CET).
 
@@ -187,21 +193,24 @@ When the provider converts `date` and `time` to UTC for refresh and schedule win
 
 ### `sams.match-block.updated`
 
-**When:** Adaptive match refresh decides a **match block** involving a registered club is due. A block groups matches that share league, date, and venue and are played sequentially. Other teams’ games in the same league may be used for ranking timing but do not produce match-block events for your club.
+**When:** Adaptive match refresh decides a **match block** involving a registered club is due. A block groups matches that share series (league or competition), date, and venue and are played sequentially. Other teams’ games in the same league may be used for ranking timing but do not produce match-block events for your club.
 
 **Payload:**
 
-| Field              | Type                 | Description                                               |
-| ------------------ | -------------------- | --------------------------------------------------------- |
-| `matchBlockId`     | string               | Stable block identifier                                   |
-| `leagueUuid`       | string               | League UUID                                               |
-| `date`             | string               | Block date (`YYYY-MM-DD`)                                 |
-| `refreshState`     | string               | Provider refresh phase (for example `active`, `preMatch`) |
-| `cachedAt`         | ISO datetime         | When match data was fetched                               |
-| `nextRefreshAfter` | ISO datetime \| null | When the provider plans the next refresh                  |
-| `isStale`          | boolean              | Cache exceeded its refresh window                         |
-| `matchUuids`       | string[]             | Match UUIDs in this block                                 |
-| `matches`          | Match[]              | Normalized match details                                  |
+| Field              | Type                           | Description                                                                 |
+| ------------------ | ------------------------------ | --------------------------------------------------------------------------- |
+| `matchBlockId`     | string                         | Stable block identifier                                                     |
+| `series`           | `"league"` \| `"competition"`? | Omitted/`league` for league blocks; `competition` for cup/tournament blocks |
+| `leagueUuid`       | string?                        | League UUID (league blocks)                                                 |
+| `competitionUuid`  | string?                        | Competition UUID (cup/tournament blocks)                                    |
+| `competitionName`  | string?                        | Competition display name when known                                         |
+| `date`             | string                         | Block date (`YYYY-MM-DD`)                                                   |
+| `refreshState`     | string                         | Provider refresh phase (for example `active`, `preMatch`)                   |
+| `cachedAt`         | ISO datetime                   | When match data was fetched                                                 |
+| `nextRefreshAfter` | ISO datetime \| null           | When the provider plans the next refresh                                    |
+| `isStale`          | boolean                        | Cache exceeded its refresh window                                           |
+| `matchUuids`       | string[]                       | Match UUIDs in this block                                                   |
+| `matches`          | Match[]                        | Normalized match details                                                    |
 
 **Use:** Update match results and schedules for all clubs involved in the block.
 

@@ -27,6 +27,12 @@ export const samsAssociationSchema = z.object({
   ttl: z.number().int().positive(),
 });
 
+export const samsTeamSeasonalAliasSchema = z.object({
+  uuid: z.string().min(1),
+  seasonUuid: z.string().min(1),
+  competitionUuid: z.string().min(1).optional(),
+});
+
 export const samsTeamSchema = z.object({
   uuid: z.string().min(1),
   type: z.literal("team").default("team"),
@@ -39,6 +45,11 @@ export const samsTeamSchema = z.object({
   leagueHierarchyLevel: z.number().nonnegative().optional(),
   seasonUuid: z.string().min(1),
   seasonName: z.string().min(1),
+  /**
+   * Cup/tournament team UUIDs that alias this league team for a season.
+   * Replaced for the current season during competition-match sync; other seasons pruned.
+   */
+  seasonalAliases: z.array(samsTeamSeasonalAliasSchema).optional(),
   updatedAt: z.iso.datetime(),
   lastSyncedAt: z.iso.datetime(),
   source: z.literal("sams").default("sams"),
@@ -95,12 +106,17 @@ export const samsLeagueSchema = z.object({
   ttl: z.number().int().positive(),
 });
 
+export const samsMatchSeriesSchema = z.enum(["league", "competition"]);
+
 export const samsMatchSchema = z.object({
   uuid: z.string().min(1),
   type: z.literal("match").default("match"),
   date: z.string().optional(),
   time: z.string().optional(),
+  series: samsMatchSeriesSchema.optional(),
   leagueUuid: z.string().optional(),
+  competitionUuid: z.string().optional(),
+  competitionName: z.string().optional(),
   seasonUuid: z.string().optional(),
   locationUuid: z.string().optional(),
   sportsclubUuids: z.array(z.string()).default([]),

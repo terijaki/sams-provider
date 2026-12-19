@@ -12,6 +12,7 @@ import {
 import { isSamsNotFoundResult } from "../sams/not-found";
 import { unwrapSamsResult } from "../sams/result";
 import { mapRosterOfficials, mapRosterPlayers } from "./roster-mapping";
+import { aliasesForSeason } from "./seasonal-aliases";
 import type { SamsRepositories } from "@lib/db/repositories/create-sams-repositories";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import { slugify } from "@utils/slugify";
@@ -195,6 +196,7 @@ export async function syncTeams(args: {
         const leagueHierarchyLevel = league.leagueHierarchyUuid
           ? hierarchyLevelByUuid.get(league.leagueHierarchyUuid)
           : undefined;
+        const previous = previousTeams.find((stored) => stored.uuid === team.uuid);
         const item = {
           uuid: team.uuid,
           name: team.name,
@@ -206,6 +208,7 @@ export async function syncTeams(args: {
           ...(leagueHierarchyLevel !== undefined ? { leagueHierarchyLevel } : {}),
           seasonUuid: seasonUuid,
           seasonName: seasonName,
+          seasonalAliases: aliasesForSeason(previous?.seasonalAliases, seasonUuid),
           ttl: unixTtlFromNow(365),
         };
         await args.repos.teams.upsert(item);

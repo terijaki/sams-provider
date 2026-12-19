@@ -9,6 +9,12 @@ export type ClubRecord = {
   logoUrl: string | null;
 };
 
+export type TeamSeasonalAliasRecord = {
+  uuid: string;
+  seasonUuid: string;
+  competitionUuid?: string;
+};
+
 export type TeamRecord = {
   uuid: string;
   name: string;
@@ -19,6 +25,7 @@ export type TeamRecord = {
   leagueHierarchyLevel?: number;
   seasonUuid: string;
   seasonName: string;
+  seasonalAliases?: TeamSeasonalAliasRecord[];
 };
 
 export function toClubProjection(club: ClubRecord): ClubProjection {
@@ -33,6 +40,13 @@ export function toClubProjection(club: ClubRecord): ClubProjection {
 }
 
 export function toTeamProjection(team: TeamRecord): TeamProjection {
+  const aliases = (team.seasonalAliases ?? [])
+    .filter((alias) => alias.seasonUuid === team.seasonUuid)
+    .map((alias) => ({
+      uuid: alias.uuid,
+      seasonUuid: alias.seasonUuid,
+      ...(alias.competitionUuid ? { competitionUuid: alias.competitionUuid } : {}),
+    }));
   return {
     uuid: team.uuid,
     name: team.name,
@@ -42,6 +56,7 @@ export function toTeamProjection(team: TeamRecord): TeamProjection {
     ...(team.leagueHierarchyLevel !== undefined
       ? { leagueHierarchyLevel: team.leagueHierarchyLevel }
       : {}),
+    ...(aliases.length > 0 ? { aliases } : {}),
   };
 }
 

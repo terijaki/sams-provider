@@ -19,6 +19,7 @@ export {
   matchLocationSchema,
   matchProjectionSchema,
   matchResultSchema,
+  matchSeriesSchema,
   matchSetResultSchema,
   matchTeamSideSchema,
   rosterOfficialSchema,
@@ -28,6 +29,7 @@ export {
   teamRosterEntrySchema,
   teamRosterTeamSchema,
   teamRosterUpdatedPayloadSchema,
+  teamSeasonalAliasSchema,
   teamsSyncCompletedPayloadSchema,
 } from "./schemas";
 
@@ -52,6 +54,7 @@ export type {
   MatchBlockUpdatedEvent,
   MatchLocation,
   MatchResult,
+  MatchSeries,
   MatchSetResult,
   MatchTeam,
   MatchesUpdatedEvent,
@@ -71,6 +74,7 @@ export type {
   TeamRosterTeam,
   TeamRosterUpdate,
   TeamRosterUpdatedEvent,
+  TeamSeasonalAlias,
   TeamsSyncCompleted,
   TeamsSyncCompletedEvent,
 } from "./types";

@@ -142,8 +142,16 @@ function normalizeStoredMatches(args: {
     } catch {
       continue;
     }
+    const match: SamsLeagueMatch = {
+      ...parsed,
+      ...(stored.series ? { series: stored.series } : {}),
+      ...(stored.competitionUuid ? { competitionUuid: stored.competitionUuid } : {}),
+      ...(stored.competitionName ? { competitionName: stored.competitionName } : {}),
+      ...(stored.leagueUuid ? { leagueUuid: stored.leagueUuid } : {}),
+      ...(stored.seasonUuid ? { seasonUuid: stored.seasonUuid } : {}),
+    };
     const projection = toMatchProjection({
-      match: parsed,
+      match,
       clubByUuid: args.clubByUuid,
       publicLogoBaseUrl: args.publicLogoBaseUrl,
     });

@@ -90,10 +90,10 @@ On a fresh DynamoDB table with no associations:
 
 The same `match-refresh` Lambda runs two modes:
 
-| Mode       | Schedule            | Behavior                                                                                                                                                                                 |
-| ---------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `adaptive` | Every 5 minutes     | Polls registered-club match blocks in the live window. Rankings poll when **any** match in a registered club’s league is in a ranking-eligible window (including other teams’ kickoffs). |
-| `snapshot` | Wednesday 04:00 UTC | Refetches club schedules, expands each related league via `for-league`, and publishes rankings for those leagues.                                                                        |
+| Mode       | Schedule            | Behavior                                                                                                                                                                                                                                                |
+| ---------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `adaptive` | Every 5 minutes     | Polls registered-club match blocks (league and competition/cup) in the live window. Rankings poll when **any** match in a registered club’s league is in a ranking-eligible window (other teams’ kickoffs). Competition blocks do not trigger rankings. |
+| `snapshot` | Wednesday 04:00 UTC | Refetches club league and competition schedules, expands each related league via `for-league`, and publishes rankings for those leagues.                                                                                                                |
 
 Snapshot payload is `{ "mode": "snapshot" }`. The 5-minute rule sends a normal scheduled event (treated as adaptive). Newly registered clubs receive a full Spielplan and Tabelle on the next Wednesday snapshot without emptying the matches table.
 
@@ -108,15 +108,16 @@ Adaptive refresh stores league-wide **schedule list** rows (`getAllLeagueMatches
 
 ## Sync meta job keys
 
-| Job key                        | Lambda                            |
-| ------------------------------ | --------------------------------- |
-| `associations`                 | `associations-sync`               |
-| `clubs-coordinator`            | `clubs-sync-coordinator`          |
-| `clubs-{associationUuid}`      | `clubs-sync-worker`               |
-| `teams`                        | `teams-sync`                      |
-| `match-refresh`                | `match-refresh` (adaptive)        |
-| `match-snapshot`               | `match-refresh` (weekly snapshot) |
-| `league-schedule-{leagueUuid}` | `match-refresh` (league list age) |
+| Job key                        | Lambda                                 |
+| ------------------------------ | -------------------------------------- |
+| `associations`                 | `associations-sync`                    |
+| `clubs-coordinator`            | `clubs-sync-coordinator`               |
+| `clubs-{associationUuid}`      | `clubs-sync-worker`                    |
+| `teams`                        | `teams-sync`                           |
+| `match-refresh`                | `match-refresh` (adaptive)             |
+| `match-snapshot`               | `match-refresh` (weekly snapshot)      |
+| `league-schedule-{leagueUuid}` | `match-refresh` (league list age)      |
+| `competition-schedule`         | `match-refresh` (competition list age) |
 
 ## Code map
 

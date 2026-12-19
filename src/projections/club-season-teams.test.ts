@@ -22,6 +22,14 @@ describe("club-season-teams projection", () => {
           leagueName: "Landesliga",
           seasonUuid: "season-1",
           seasonName: "2026/27",
+          seasonalAliases: [
+            {
+              uuid: "cup-team-1",
+              seasonUuid: "season-1",
+              competitionUuid: "competition-1",
+            },
+            { uuid: "cup-old", seasonUuid: "season-0" },
+          ],
         },
         {
           uuid: "team-other",
@@ -39,6 +47,13 @@ describe("club-season-teams projection", () => {
 
     expect(projection.teams).toHaveLength(1);
     expect(projection.teams[0]?.uuid).toBe("team-1");
+    expect(projection.teams[0]?.aliases).toEqual([
+      {
+        uuid: "cup-team-1",
+        seasonUuid: "season-1",
+        competitionUuid: "competition-1",
+      },
+    ]);
     expect(projection.club.logoUrl).toBe("https://cdn.example/sams-logos/club-1.png");
   });
 });

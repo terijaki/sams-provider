@@ -12,7 +12,9 @@ const baseMatch: PlannedMatch = {
   uuid: "m1",
   date: "2026-08-27",
   time: "14:00",
+  series: "league",
   leagueUuid: "league-1",
+  competitionUuid: null,
   locationUuid: "venue-1",
   hasResult: false,
   sportsclubUuids: ["club-1"],
@@ -64,6 +66,8 @@ describe("match refresh planner", () => {
     const blocks = [
       {
         id: "bad|2026-08-27|venue|14:00",
+        series: "league" as const,
+        seriesUuid: "league-1",
         leagueUuid: "league-1",
         date: "2026-08-27",
         venueKey: "venue-1",
@@ -166,5 +170,34 @@ describe("match refresh planner", () => {
     const rankingDecisions = rankingDueLeagueDecisions(decisions, preferred);
     expect(rankingDecisions).toHaveLength(1);
     expect(preferred.has(rankingDecisions[0]?.matchBlockId ?? "")).toBe(true);
+  });
+
+  it("includes competition matches in refresh windows without ranking polls", () => {
+    const cupMatch: PlannedMatch = {
+      uuid: "cup-1",
+      date: "2026-08-27",
+      time: "14:00",
+      series: "competition",
+      leagueUuid: null,
+      competitionUuid: "competition-1",
+      competitionName: "Pokal",
+      locationUuid: "venue-1",
+      hasResult: false,
+      sportsclubUuids: ["club-1"],
+    };
+    const blocks = buildMatchBlocks([cupMatch]);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.series).toBe("competition");
+    expect(blocks[0]?.competitionUuid).toBe("competition-1");
+    expect(blocks[0]?.leagueUuid).toBeUndefined();
+
+    const [decision] = planMatchRefresh({
+      blocks,
+      now: new Date("2026-08-27T14:30:00.000Z"),
+      policy: DEFAULT_MATCH_REFRESH_POLICY,
+    });
+    expect(decision?.shouldRefreshMatches).toBe(true);
+    expect(decision?.shouldRefreshRankings).toBe(false);
+    expect(decision?.series).toBe("competition");
   });
 });
