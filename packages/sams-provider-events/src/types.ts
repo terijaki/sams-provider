@@ -16,6 +16,16 @@ export interface Club {
   logoUrl: string | null;
 }
 
+/** Cup/tournament team UUID that aliases a parent league team for one season. */
+export interface TeamSeasonalAlias {
+  /** Cup/tournament team UUID from SAMS. */
+  uuid: string;
+  /** Season this alias applies to. */
+  seasonUuid: string;
+  /** Competition UUID when known. */
+  competitionUuid?: string;
+}
+
 /** A club's team in a league for a season. */
 export interface Team {
   /** Team UUID. */
@@ -30,7 +40,15 @@ export interface Team {
   leagueName: string;
   /** League tier within the federation hierarchy, when available. */
   leagueHierarchyLevel?: number;
+  /**
+   * Seasonal cup/tournament team UUIDs that resolve to this league team.
+   * Use these for logo/team lookups keyed by competition team UUIDs.
+   */
+  aliases?: TeamSeasonalAlias[];
 }
+
+/** Whether a match belongs to a league series or a cup/tournament competition. */
+export type MatchSeries = "league" | "competition";
 
 /** Season metadata attached to club-scoped event payloads. */
 export interface Season {
@@ -110,8 +128,17 @@ export interface Match {
    * Scheduled start as `H:mm` or `HH:mm` (optional seconds): Europe/Berlin local wall clock, not UTC.
    */
   time?: string | null;
-  /** League UUID, when known. */
+  /**
+   * Match series kind. Omitted (or `league`) for league fixtures; `competition` for
+   * cup/tournament matches.
+   */
+  series?: MatchSeries;
+  /** League UUID, when this is a league match. */
   leagueUuid?: string;
+  /** Competition UUID, when this is a cup/tournament match. */
+  competitionUuid?: string;
+  /** Competition display name, when known. */
+  competitionName?: string;
   /** Season UUID, when known. */
   seasonUuid?: string;
   /** First-listed match side (not a home/away indicator). */
@@ -202,11 +229,24 @@ export interface ClubMatchSchedule {
   isStale: boolean;
 }
 
-/** Match block update: same league, date, and venue, played sequentially. */
+/** Match block update: same series, date, and venue, played sequentially. */
 export interface MatchBlockUpdate {
   /** Stable block identifier. */
   matchBlockId: string;
-  leagueUuid: string;
+  /**
+   * League UUID for league blocks. Omitted for competition/cup blocks (see
+   * `competitionUuid` + `series`).
+   */
+  leagueUuid?: string;
+  /**
+   * Block series kind. Omitted (or `league`) for league blocks; `competition` for
+   * cup/tournament blocks.
+   */
+  series?: MatchSeries;
+  /** Competition UUID for competition/cup blocks. */
+  competitionUuid?: string;
+  /** Competition display name, when known. */
+  competitionName?: string;
   /** Block date (`YYYY-MM-DD`). */
   date: string;
   /** Provider refresh phase, for example `active` or `preMatch`. */

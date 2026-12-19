@@ -170,6 +170,7 @@ async function resolveTeam(args: {
     leagueName: args.leagueName,
     seasonUuid: args.seasonUuid,
     seasonName: args.seasonName,
+    seasonalAliases: [],
     ttl: unixTtlFromNow(365),
   };
   const stored = await args.repos.teams.upsert(item);

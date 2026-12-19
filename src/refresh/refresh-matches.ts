@@ -22,60 +22,77 @@ import {
   type ClubScheduleWindowMode,
 } from "../projections/club-match-schedule";
 import { buildMatchBlockProjection, type SamsLeagueMatch } from "../projections/match-block";
+import { publicLogoUrl } from "../logos/preserve";
+import { buildClubSeasonTeamsProjection } from "../projections/club-season-teams";
 import { unwrapSamsResult } from "../sams/result";
-import type { SamsMatchInput, SamsSyncMetaInput } from "@lib/db/schemas";
+import {
+  enrichCompetitionMatchSides,
+  fetchCompetitionScheduleForClubs,
+  recordRegisteredCupAliases,
+  type CompetitionMatchSams,
+  type ResolvedCupTeam,
+} from "../sync/competition-matches";
+import type { SamsMatchInput, SamsSyncMetaInput, SamsTeamInput } from "@lib/db/schemas";
 import type { SamsMatchUpsertInput } from "@lib/db/repositories/sams-matches-repository";
+import type { SamsTeamUpsertInput } from "@lib/db/repositories/sams-teams-repository";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 
 const LEAGUE_SCHEDULE_STALE_MS = 12 * 60 * 60 * 1000;
 
-export type MatchRefreshSams = LeagueRankingSams & {
-  getAllSeasons(args: object): Promise<{
-    data?: Array<{ uuid?: string; name?: string; currentSeason?: boolean }>;
-  }>;
-  getAllLeagueMatches(args: {
-    query: {
-      page: number;
-      size: number;
-      "for-sportsclub"?: string;
-      "for-league"?: string;
-      "for-season": string;
-    };
-  }): Promise<{
-    data?: {
-      content?: Array<{
-        uuid?: string;
-        date?: string | null;
-        time?: string | null;
-        leagueUuid?: string | null;
-        seasonUuid?: string | null;
-        host?: string | null;
-        location?: { uuid?: string | null } | null;
-        _embedded?: {
-          team1?: { sportsclubUuid?: string | null } | null;
-          team2?: { sportsclubUuid?: string | null } | null;
-        } | null;
-        results?: { winner?: string | null } | null;
-      }>;
-      last?: boolean;
-    };
-  }>;
-  getLeagueMatchByUuid(args: { path: { uuid: string } }): Promise<{
-    data?: SamsLeagueMatch;
-    error?: unknown;
-  }>;
-  getRankingsForLeague(args: {
-    path: { uuid: string };
-    query: { page: number; size: number };
-  }): Promise<{
-    data?: { content?: SamsLeagueRankingEntry[] };
-  }>;
-};
+export type MatchRefreshSams = LeagueRankingSams &
+  CompetitionMatchSams & {
+    getAllSeasons(args: object): Promise<{
+      data?: Array<{ uuid?: string; name?: string; currentSeason?: boolean }>;
+    }>;
+    getAllLeagueMatches(args: {
+      query: {
+        page: number;
+        size: number;
+        "for-sportsclub"?: string;
+        "for-league"?: string;
+        "for-season": string;
+      };
+    }): Promise<{
+      data?: {
+        content?: Array<{
+          uuid?: string;
+          date?: string | null;
+          time?: string | null;
+          leagueUuid?: string | null;
+          seasonUuid?: string | null;
+          host?: string | null;
+          location?: { uuid?: string | null } | null;
+          _embedded?: {
+            team1?: { sportsclubUuid?: string | null } | null;
+            team2?: { sportsclubUuid?: string | null } | null;
+          } | null;
+          results?: { winner?: string | null } | null;
+        }>;
+        last?: boolean;
+      };
+    }>;
+    getLeagueMatchByUuid(args: { path: { uuid: string } }): Promise<{
+      data?: SamsLeagueMatch;
+      error?: unknown;
+    }>;
+    getRankingsForLeague(args: {
+      path: { uuid: string };
+      query: { page: number; size: number };
+    }): Promise<{
+      data?: { content?: SamsLeagueRankingEntry[] };
+    }>;
+  };
 
 export type MatchRefreshRepos = LeagueRankingRepos & {
   matches: {
     listAll(): Promise<SamsMatchInput[]>;
     upsert(input: SamsMatchUpsertInput): Promise<SamsMatchInput>;
+  };
+  teams: {
+    listAll(): Promise<SamsTeamInput[]>;
+    listBySportsclub?(sportsclubUuid: string): Promise<SamsTeamInput[]>;
+    get(uuid: string): Promise<SamsTeamInput | null>;
+    upsert(input: SamsTeamUpsertInput): Promise<SamsTeamInput>;
   };
   syncMeta: {
     get(job: string): Promise<SamsSyncMetaInput | null>;
@@ -129,8 +146,12 @@ export async function refreshMatchesAndRankings(args: {
   let planned: PlannedMatch[] = storedMatches.map(toPlannedMatch);
 
   let bootstrapped = false;
+  let aliasUpdatedParentUuids: string[] = [];
   if (mode === "snapshot" || planned.length === 0) {
-    planned = await fetchScheduleForClubs({ ...args, sleep });
+    const leaguePlanned = await fetchScheduleForClubs({ ...args, sleep });
+    const competition = await fetchCompetitionSchedules({ ...args, sleep });
+    aliasUpdatedParentUuids = competition.aliasUpdatedParentUuids;
+    planned = mergePlanned(leaguePlanned, competition.planned);
     planned = await ensureLeagueSchedules({
       ...args,
       planned,
@@ -148,6 +169,13 @@ export async function refreshMatchesAndRankings(args: {
       planned,
       sleep,
     });
+    const aliasEvents = await clubSeasonTeamsEventsForParents({
+      ...args,
+      parentTeamUuids: aliasUpdatedParentUuids,
+    });
+    for (const event of aliasEvents) {
+      publishBatch.push({ event });
+    }
     await args.publisher.publish(publishBatch);
     await args.repos.syncMeta.put({
       job: "match-snapshot",
@@ -178,6 +206,24 @@ export async function refreshMatchesAndRankings(args: {
     allDecisions = planMatchRefresh({ blocks, now, policy: args.policy });
   }
 
+  const competitionRefresh = await ensureCompetitionSchedules({
+    ...args,
+    planned,
+    force: false,
+    sleep,
+    now,
+  });
+  if (competitionRefresh.planned !== planned) {
+    planned = competitionRefresh.planned;
+    blocks = buildMatchBlocks(planned);
+    allDecisions = planMatchRefresh({ blocks, now, policy: args.policy });
+  }
+  if (competitionRefresh.aliasUpdatedParentUuids.length > 0) {
+    aliasUpdatedParentUuids = [
+      ...new Set([...aliasUpdatedParentUuids, ...competitionRefresh.aliasUpdatedParentUuids]),
+    ].sort();
+  }
+
   const decisions = dueRefreshDecisions(allDecisions);
   const publishBatch: PublishBatchItem[] = [];
   const affectedClubUuids = new Set<string>();
@@ -197,35 +243,99 @@ export async function refreshMatchesAndRankings(args: {
       continue;
     }
 
-    const rawMatches = [];
+    const rawMatches: SamsLeagueMatch[] = [];
+    const storedByUuid = new Map(
+      (await args.repos.matches.listAll()).map((match) => [match.uuid, match]),
+    );
+    const teamByUuidCache = new Map<string, ResolvedCupTeam>();
     for (const matchUuid of block.matchUuids) {
-      const { data, error } = unwrapSamsResult(
-        await args.sams.getLeagueMatchByUuid({ path: { uuid: matchUuid } }),
-      );
-      if (error || !data?.uuid) {
+      const detail = await fetchMatchDetail({
+        sams: args.sams,
+        matchUuid,
+        series: block.series,
+      });
+      if (!detail?.uuid) {
         continue;
       }
-      const sportsclubUuids = [
+
+      let sportsclubUuids = [
         ...new Set(
-          [data._embedded?.team1?.sportsclubUuid, data._embedded?.team2?.sportsclubUuid].filter(
+          [detail._embedded?.team1?.sportsclubUuid, detail._embedded?.team2?.sportsclubUuid].filter(
             (uuid): uuid is string => !!uuid,
           ),
         ),
       ];
+      let enriched: SamsLeagueMatch =
+        block.series === "competition"
+          ? {
+              ...detail,
+              series: "competition",
+              ...(block.competitionUuid ? { competitionUuid: block.competitionUuid } : {}),
+              ...(block.competitionName ? { competitionName: block.competitionName } : {}),
+            }
+          : { ...detail, series: "league" };
+
+      if (block.series === "competition") {
+        const previous = storedByUuid.get(matchUuid);
+        const previousEmbedded = parseStoredCompetitionEmbedded(previous?.rawJson);
+        const sides = await enrichCompetitionMatchSides({
+          sams: args.sams,
+          match: {
+            uuid: detail.uuid,
+            date: detail.date,
+            time: detail.time,
+            competitionUuid: detail.competitionUuid ?? block.competitionUuid,
+            seasonUuid: detail.seasonUuid,
+            host: detail.host,
+            location: detail.location ? { uuid: detail.location.uuid } : undefined,
+            _embedded: detail._embedded,
+            results: detail.results,
+          },
+          teamByUuidCache,
+          sleep,
+          previousEmbedded,
+        });
+        sportsclubUuids =
+          sides.sportsclubUuids.length > 0
+            ? sides.sportsclubUuids
+            : (previous?.sportsclubUuids ?? sportsclubUuids);
+        enriched = {
+          ...enriched,
+          _embedded: toSamsLeagueMatchShape({
+            uuid: detail.uuid,
+            _embedded: sides._embedded,
+          })._embedded,
+        };
+        const seasonUuid =
+          detail.seasonUuid ?? previous?.seasonUuid ?? (await resolveCurrentSeason(args))?.uuid;
+        if (seasonUuid) {
+          await recordRegisteredCupAliases({
+            repos: args.repos,
+            sides: [sides.team1, sides.team2],
+            registeredClubUuids,
+            seasonUuid,
+            competitionUuid: block.competitionUuid,
+          });
+        }
+      }
+
       await args.repos.matches.upsert({
-        uuid: data.uuid,
-        ...(data.date ? { date: data.date } : {}),
-        ...(data.time ? { time: data.time } : {}),
-        ...(data.leagueUuid ? { leagueUuid: data.leagueUuid } : {}),
-        ...(data.seasonUuid ? { seasonUuid: data.seasonUuid } : {}),
-        ...(data.location?.uuid ? { locationUuid: data.location.uuid } : {}),
+        uuid: detail.uuid,
+        series: block.series,
+        ...(detail.date ? { date: detail.date } : {}),
+        ...(detail.time ? { time: detail.time } : {}),
+        ...(detail.leagueUuid ? { leagueUuid: detail.leagueUuid } : {}),
+        ...(block.competitionUuid ? { competitionUuid: block.competitionUuid } : {}),
+        ...(block.competitionName ? { competitionName: block.competitionName } : {}),
+        ...(detail.seasonUuid ? { seasonUuid: detail.seasonUuid } : {}),
+        ...(detail.location?.uuid ? { locationUuid: detail.location.uuid } : {}),
         sportsclubUuids,
-        hasResult: Boolean(data.results?.winner),
+        hasResult: Boolean(detail.results?.winner),
         matchBlockId: block.id,
-        rawJson: JSON.stringify(data),
+        rawJson: JSON.stringify(enriched),
         ttl: unixTtlFromNow(30),
       });
-      rawMatches.push(data);
+      rawMatches.push(enriched);
       await sleep(200);
     }
 
@@ -242,7 +352,10 @@ export async function refreshMatchesAndRankings(args: {
         sourceSyncId: args.sourceSyncId,
         payload: {
           matchBlockId: block.id,
-          leagueUuid: block.leagueUuid,
+          series: block.series,
+          ...(block.leagueUuid ? { leagueUuid: block.leagueUuid } : {}),
+          ...(block.competitionUuid ? { competitionUuid: block.competitionUuid } : {}),
+          ...(block.competitionName ? { competitionName: block.competitionName } : {}),
           date: block.date,
           refreshState: decision.state,
           cachedAt,
@@ -273,6 +386,9 @@ export async function refreshMatchesAndRankings(args: {
     "unknown";
 
   for (const decision of rankingDecisions) {
+    if (!decision.leagueUuid) {
+      continue;
+    }
     const block = blocks.find((item) => item.id === decision.matchBlockId);
     const { data: rankingData } = await args.sams.getRankingsForLeague({
       path: { uuid: decision.leagueUuid },
@@ -321,6 +437,16 @@ export async function refreshMatchesAndRankings(args: {
       clubUuids: affectedClubUuids,
     });
     for (const event of scheduleEvents) {
+      publishBatch.push({ event });
+    }
+  }
+
+  if (aliasUpdatedParentUuids.length > 0) {
+    const aliasEvents = await clubSeasonTeamsEventsForParents({
+      ...args,
+      parentTeamUuids: aliasUpdatedParentUuids,
+    });
+    for (const event of aliasEvents) {
       publishBatch.push({ event });
     }
   }
@@ -433,20 +559,41 @@ async function scheduleEventsForClubs(args: {
 }
 
 function toPlannedMatch(match: SamsMatchInput): PlannedMatch {
+  const series =
+    match.series === "competition" || match.competitionUuid
+      ? ("competition" as const)
+      : ("league" as const);
   return {
     uuid: match.uuid,
     date: match.date ?? null,
     time: match.time ?? null,
+    series,
     leagueUuid: match.leagueUuid ?? null,
+    competitionUuid: match.competitionUuid ?? null,
+    ...(match.competitionName ? { competitionName: match.competitionName } : {}),
     locationUuid: match.locationUuid,
     hasResult: match.hasResult,
     sportsclubUuids: match.sportsclubUuids,
   };
 }
 
+function mergePlanned(...groups: PlannedMatch[][]): PlannedMatch[] {
+  const byUuid = new Map<string, PlannedMatch>();
+  for (const group of groups) {
+    for (const match of group) {
+      byUuid.set(match.uuid, match);
+    }
+  }
+  return [...byUuid.values()];
+}
+
 function leagueUuidsFromPlanned(planned: PlannedMatch[]): string[] {
   return [
-    ...new Set(planned.flatMap((match) => (match.leagueUuid ? [match.leagueUuid] : []))),
+    ...new Set(
+      planned.flatMap((match) =>
+        match.series === "league" && match.leagueUuid ? [match.leagueUuid] : [],
+      ),
+    ),
   ].sort();
 }
 
@@ -471,6 +618,9 @@ function hotRegisteredClubLeagueUuids(args: {
   );
   const leagueUuids = new Set<string>();
   for (const block of args.blocks) {
+    if (block.series !== "league" || !block.leagueUuid) {
+      continue;
+    }
     if (!blockIntersectsRegisteredClubs(block, args.registeredClubUuids)) {
       continue;
     }
@@ -481,6 +631,235 @@ function hotRegisteredClubLeagueUuids(args: {
     leagueUuids.add(block.leagueUuid);
   }
   return [...leagueUuids].sort();
+}
+
+async function fetchMatchDetail(args: {
+  sams: MatchRefreshSams;
+  matchUuid: string;
+  series: "league" | "competition";
+}): Promise<SamsLeagueMatch | undefined> {
+  if (args.series === "competition") {
+    const { data, error } = unwrapSamsResult(
+      await args.sams.getCompetitionMatchByUuid({ path: { uuid: args.matchUuid } }),
+    );
+    if (error || !data?.uuid) {
+      return undefined;
+    }
+    return toSamsLeagueMatchShape(data);
+  }
+  const { data, error } = unwrapSamsResult(
+    await args.sams.getLeagueMatchByUuid({ path: { uuid: args.matchUuid } }),
+  );
+  if (error || !data?.uuid) {
+    return undefined;
+  }
+  return data;
+}
+
+function parseStoredCompetitionEmbedded(rawJson: string | undefined):
+  | {
+      team1?: { uuid?: string | null; name?: string | null; sportsclubUuid?: string | null } | null;
+      team2?: { uuid?: string | null; name?: string | null; sportsclubUuid?: string | null } | null;
+    }
+  | undefined {
+  if (!rawJson) {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(rawJson) as {
+      _embedded?: {
+        team1?: {
+          uuid?: string | null;
+          name?: string | null;
+          sportsclubUuid?: string | null;
+        } | null;
+        team2?: {
+          uuid?: string | null;
+          name?: string | null;
+          sportsclubUuid?: string | null;
+        } | null;
+      } | null;
+    };
+    return parsed._embedded ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function toSamsLeagueMatchShape(match: {
+  uuid: string;
+  date?: string | null;
+  time?: string | null;
+  competitionUuid?: string | null;
+  competitionName?: string | null;
+  seasonUuid?: string | null;
+  host?: string | null;
+  location?: SamsLeagueMatch["location"];
+  _embedded?: {
+    team1?: {
+      uuid?: string | null;
+      name?: string | null;
+      sportsclubUuid?: string | null;
+    } | null;
+    team2?: {
+      uuid?: string | null;
+      name?: string | null;
+      sportsclubUuid?: string | null;
+    } | null;
+  } | null;
+  results?: SamsLeagueMatch["results"];
+}): SamsLeagueMatch {
+  return {
+    uuid: match.uuid,
+    ...(match.date !== undefined ? { date: match.date } : {}),
+    ...(match.time !== undefined ? { time: match.time } : {}),
+    series: "competition",
+    ...(match.competitionUuid ? { competitionUuid: match.competitionUuid } : {}),
+    ...(match.competitionName ? { competitionName: match.competitionName } : {}),
+    ...(match.seasonUuid !== undefined ? { seasonUuid: match.seasonUuid } : {}),
+    ...(match.host !== undefined ? { host: match.host } : {}),
+    ...(match.location ? { location: match.location } : {}),
+    ...(match.results !== undefined ? { results: match.results } : {}),
+    _embedded: {
+      ...(match._embedded?.team1?.uuid && match._embedded.team1.name
+        ? {
+            team1: {
+              uuid: match._embedded.team1.uuid,
+              name: match._embedded.team1.name,
+              ...(match._embedded.team1.sportsclubUuid
+                ? { sportsclubUuid: match._embedded.team1.sportsclubUuid }
+                : {}),
+            },
+          }
+        : {}),
+      ...(match._embedded?.team2?.uuid && match._embedded.team2.name
+        ? {
+            team2: {
+              uuid: match._embedded.team2.uuid,
+              name: match._embedded.team2.name,
+              ...(match._embedded.team2.sportsclubUuid
+                ? { sportsclubUuid: match._embedded.team2.sportsclubUuid }
+                : {}),
+            },
+          }
+        : {}),
+    },
+  };
+}
+
+async function fetchCompetitionSchedules(args: {
+  sams: MatchRefreshSams;
+  repos: MatchRefreshRepos;
+  clubs: ClubSubscription[];
+  sleep: (ms: number) => Promise<void>;
+}): Promise<{ planned: PlannedMatch[]; aliasUpdatedParentUuids: string[] }> {
+  const { data: seasons } = await args.sams.getAllSeasons({});
+  const currentSeason = seasons?.find((season) => season.currentSeason);
+  if (!currentSeason?.uuid) {
+    return { planned: [], aliasUpdatedParentUuids: [] };
+  }
+  const registeredClubUuids = new Set(args.clubs.map((club) => club.uuid));
+  const fetched = await fetchCompetitionScheduleForClubs({
+    sams: args.sams,
+    repos: args.repos,
+    clubUuids: args.clubs.map((club) => club.uuid),
+    seasonUuid: currentSeason.uuid,
+    registeredClubUuids,
+    sleep: args.sleep,
+  });
+  await args.repos.syncMeta.put({
+    job: "competition-schedule",
+    status: "success",
+    durationMs: 0,
+    itemCount: fetched.planned.length,
+  });
+  return fetched;
+}
+
+async function ensureCompetitionSchedules(args: {
+  sams: MatchRefreshSams;
+  repos: MatchRefreshRepos;
+  clubs: ClubSubscription[];
+  planned: PlannedMatch[];
+  force: boolean;
+  sleep: (ms: number) => Promise<void>;
+  now: Date;
+}): Promise<{ planned: PlannedMatch[]; aliasUpdatedParentUuids: string[] }> {
+  const meta = await args.repos.syncMeta.get("competition-schedule");
+  const stale =
+    !meta?.updatedAt ||
+    args.now.getTime() - new Date(meta.updatedAt).getTime() >= LEAGUE_SCHEDULE_STALE_MS;
+  if (!args.force && !stale) {
+    return { planned: args.planned, aliasUpdatedParentUuids: [] };
+  }
+  const fetched = await fetchCompetitionSchedules(args);
+  return {
+    planned: mergePlanned(args.planned, fetched.planned),
+    aliasUpdatedParentUuids: fetched.aliasUpdatedParentUuids,
+  };
+}
+
+async function clubSeasonTeamsEventsForParents(args: {
+  repos: MatchRefreshRepos;
+  clubs: ClubSubscription[];
+  publicLogoBaseUrl: string;
+  sourceSyncId: string;
+  sams: MatchRefreshSams;
+  parentTeamUuids: string[];
+}): Promise<SamsEvent[]> {
+  if (args.parentTeamUuids.length === 0) {
+    return [];
+  }
+  const season = await resolveCurrentSeason(args);
+  if (!season) {
+    return [];
+  }
+  const parents = (
+    await Promise.all(args.parentTeamUuids.map((uuid) => args.repos.teams.get(uuid)))
+  ).filter((team): team is SamsTeamInput => team !== null);
+  if (parents.length === 0) {
+    return [];
+  }
+
+  const sportsclubUuids = [...new Set(parents.map((team) => team.sportsclubUuid))];
+  const storedClubs = await args.repos.clubs.listAll();
+  const clubByUuid = new Map(storedClubs.map((club) => [club.sportsclubUuid, club]));
+  const subscriptionByUuid = new Map(args.clubs.map((club) => [club.uuid, club]));
+  const events: SamsEvent[] = [];
+
+  for (const sportsclubUuid of sportsclubUuids) {
+    const subscription = subscriptionByUuid.get(sportsclubUuid);
+    const storedClub = clubByUuid.get(sportsclubUuid);
+    if (!subscription || !storedClub) {
+      continue;
+    }
+    const teams = args.repos.teams.listBySportsclub
+      ? await args.repos.teams.listBySportsclub(sportsclubUuid)
+      : (await args.repos.teams.listAll()).filter((team) => team.sportsclubUuid === sportsclubUuid);
+    events.push(
+      createEventEnvelope({
+        type: SamsEventType.clubSeasonTeamsUpdated,
+        sourceSyncId: args.sourceSyncId,
+        payload: buildClubSeasonTeamsProjection({
+          club: {
+            sportsclubUuid: storedClub.sportsclubUuid,
+            name: storedClub.name,
+            nameSlug: storedClub.nameSlug,
+            ...(storedClub.associationUuid ? { associationUuid: storedClub.associationUuid } : {}),
+            ...(storedClub.associationName ? { associationName: storedClub.associationName } : {}),
+            logoUrl: publicLogoUrl({
+              publicBaseUrl: args.publicLogoBaseUrl,
+              logoS3Key: storedClub.logoS3Key,
+              fallbackImageLink: storedClub.logoImageLink,
+            }),
+          },
+          teams,
+          season,
+        }),
+      }),
+    );
+  }
+  return events;
 }
 
 function interestedRegisteredClubUuids(args: {
@@ -657,6 +1036,7 @@ async function upsertListedMatch(args: {
   ];
   await args.repos.matches.upsert({
     uuid: args.match.uuid,
+    series: "league",
     ...(args.match.date ? { date: args.match.date } : {}),
     ...(args.match.time ? { time: args.match.time } : {}),
     ...(args.match.leagueUuid ? { leagueUuid: args.match.leagueUuid } : {}),
@@ -664,14 +1044,16 @@ async function upsertListedMatch(args: {
     ...(args.match.location?.uuid ? { locationUuid: args.match.location.uuid } : {}),
     sportsclubUuids,
     hasResult: Boolean(args.match.results?.winner),
-    rawJson: JSON.stringify(args.match),
+    rawJson: JSON.stringify({ ...args.match, series: "league" }),
     ttl: unixTtlFromNow(30),
   });
   return {
     uuid: args.match.uuid,
     date: args.match.date ?? null,
     time: args.match.time ?? null,
+    series: "league",
     leagueUuid: args.match.leagueUuid ?? null,
+    competitionUuid: null,
     locationUuid: args.match.location?.uuid,
     hasResult: Boolean(args.match.results?.winner),
     sportsclubUuids,

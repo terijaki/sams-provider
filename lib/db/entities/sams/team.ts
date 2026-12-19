@@ -1,10 +1,18 @@
 import { Entity } from "dynamodb-toolbox/entity";
 import { item } from "dynamodb-toolbox/schema/item";
+import { list } from "dynamodb-toolbox/schema/list";
+import { map } from "dynamodb-toolbox/schema/map";
 import { number } from "dynamodb-toolbox/schema/number";
 import { string } from "dynamodb-toolbox/schema/string";
 import { samsTeamPk } from "../../key-constants";
 import { SamsTable } from "../../tables/sams-table";
 import { samsMetadataKeys } from "../keys/sams-keys";
+
+const seasonalAliasSchema = map({
+  uuid: string(),
+  seasonUuid: string(),
+  competitionUuid: string().optional(),
+});
 
 export const SamsTeamEntity = new Entity({
   name: "SamsTeam",
@@ -22,6 +30,7 @@ export const SamsTeamEntity = new Entity({
     leagueHierarchyLevel: number().optional(),
     seasonUuid: string(),
     seasonName: string(),
+    seasonalAliases: list(seasonalAliasSchema).optional(),
     updatedAt: string(),
     lastSyncedAt: string(),
     source: string().const("sams"),

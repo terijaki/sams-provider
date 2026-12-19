@@ -28,6 +28,13 @@ export const clubProjectionSchema = z.object({
   logoUrl: z.string().nullable(),
 });
 
+/** Cup/tournament team UUID that aliases a parent league team for one season. */
+export const teamSeasonalAliasSchema = z.object({
+  uuid: z.string().min(1),
+  seasonUuid: z.string().min(1),
+  competitionUuid: z.string().min(1).optional(),
+});
+
 export const teamProjectionSchema = z.object({
   uuid: z.string().min(1),
   name: z.string().min(1),
@@ -35,7 +42,15 @@ export const teamProjectionSchema = z.object({
   leagueUuid: z.string().min(1),
   leagueName: z.string().min(1),
   leagueHierarchyLevel: z.number().nonnegative().optional(),
+  /**
+   * Seasonal cup/tournament team UUIDs that resolve to this league team.
+   * Omitted when the team has no competition aliases for the projected season.
+   */
+  aliases: z.array(teamSeasonalAliasSchema).optional(),
 });
+
+/** Whether a match belongs to a league series or a cup/tournament competition. */
+export const matchSeriesSchema = z.enum(["league", "competition"]);
 
 export const clubSeasonTeamsPayloadSchema = z.object({
   club: clubProjectionSchema,
@@ -148,7 +163,14 @@ export const matchProjectionSchema = z.object({
   uuid: z.string().min(1),
   date: z.string().nullable().optional(),
   time: z.string().nullable().optional(),
+  /**
+   * Match series kind. Omitted (or `league`) for league fixtures; `competition` for
+   * cup/tournament matches from SAMS `/competition-matches`.
+   */
+  series: matchSeriesSchema.optional(),
   leagueUuid: z.string().min(1).optional(),
+  competitionUuid: z.string().min(1).optional(),
+  competitionName: z.string().min(1).optional(),
   seasonUuid: z.string().min(1).optional(),
   team1: matchTeamSideSchema,
   team2: matchTeamSideSchema,
@@ -174,7 +196,14 @@ export const clubMatchSchedulePayloadSchema = z.object({
 
 export const matchBlockUpdatedPayloadSchema = z.object({
   matchBlockId: z.string().min(1),
-  leagueUuid: z.string().min(1),
+  /**
+   * League UUID for league blocks. Omitted for competition/cup blocks (see
+   * `competitionUuid` + `series`).
+   */
+  leagueUuid: z.string().min(1).optional(),
+  series: matchSeriesSchema.optional(),
+  competitionUuid: z.string().min(1).optional(),
+  competitionName: z.string().min(1).optional(),
   date: z.string().min(1),
   refreshState: z.string().min(1),
   cachedAt: z.iso.datetime(),

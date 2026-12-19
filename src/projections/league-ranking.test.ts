@@ -21,6 +21,7 @@ function team(overrides: Partial<SamsTeamInput> & Pick<SamsTeamInput, "uuid">): 
     leagueName: "Landesliga",
     seasonUuid: "season-1",
     seasonName: "2026/27",
+    seasonalAliases: [],
     updatedAt: now,
     lastSyncedAt: now,
     source: "sams",

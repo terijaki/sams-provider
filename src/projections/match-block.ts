@@ -28,7 +28,11 @@ export type SamsLeagueMatch = {
   uuid: string;
   date?: string | null;
   time?: string | null;
+  /** Present on projected competition matches; omitted on raw SAMS league payloads. */
+  series?: "league" | "competition" | null;
   leagueUuid?: string | null;
+  competitionUuid?: string | null;
+  competitionName?: string | null;
   seasonUuid?: string | null;
   /** Hosting team UUID (match host / Ausrichter), when SAMS provides it. */
   host?: string | null;
@@ -98,11 +102,20 @@ export function toMatchProjection(args: {
 
   const hasResult = Boolean(args.match.results?.winner);
   const location = normalizeLocation(args.match.location);
+  const series =
+    args.match.series === "competition" || args.match.competitionUuid
+      ? ("competition" as const)
+      : args.match.series === "league" || args.match.leagueUuid
+        ? ("league" as const)
+        : undefined;
   return {
     uuid: args.match.uuid,
     ...(args.match.date != null ? { date: args.match.date } : {}),
     ...(args.match.time != null ? { time: args.match.time } : {}),
+    ...(series ? { series } : {}),
     ...(args.match.leagueUuid ? { leagueUuid: args.match.leagueUuid } : {}),
+    ...(args.match.competitionUuid ? { competitionUuid: args.match.competitionUuid } : {}),
+    ...(args.match.competitionName ? { competitionName: args.match.competitionName } : {}),
     ...(args.match.seasonUuid ? { seasonUuid: args.match.seasonUuid } : {}),
     team1,
     team2,

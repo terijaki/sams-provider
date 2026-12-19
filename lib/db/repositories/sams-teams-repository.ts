@@ -53,6 +53,14 @@ export class SamsTeamsRepository {
     );
   }
 
+  async get(uuid: string): Promise<SamsTeamInput | null> {
+    const { Item } = await this.entityRepository().get({ uuid });
+    if (!Item) {
+      return null;
+    }
+    return parseWithSchema(samsTeamSchema, Item, "Failed to parse SAMS team");
+  }
+
   async upsert(input: SamsTeamUpsertInput): Promise<SamsTeamInput> {
     const now = isoTimestampNow();
     const item = parseWithSchema(
