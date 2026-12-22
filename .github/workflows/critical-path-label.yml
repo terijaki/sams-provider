@@ -38,8 +38,10 @@ jobs:
               "src/projections/team-roster.ts",
               "packages/sams-provider-events/src/schemas.ts",
               "packages/sams-provider-events/src/types.ts",
+              "migrations/**",
               ".github/workflows/verify-and-deploy.yml",
               ".github/workflows/destroy-branch-stacks.yml",
+              ".github/workflows/run-migration.yml",
               ".github/workflows/critical-path-label.yml",
             ];
 
