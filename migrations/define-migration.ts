@@ -16,8 +16,8 @@ export type MigrationLogger = {
 };
 
 export type MigrationTables = {
+  /** Single-table name (`SamsDataTable`); also holds migration ledger rows. */
   samsData: string;
-  migrations: string;
 };
 
 export type MigrationContext = {

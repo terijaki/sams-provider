@@ -26,9 +26,9 @@ Use **Bun 1.5** (pinned in `.bun-version`; `packageManager: bun@1.5.0`) for inst
 
 - Prefer **read-path compatibility** and **expand-and-contract** schema changes so production rarely needs a one-off data migration.
 - When a backfill or data migration is genuinely required, add `migrations/<YYYY-MM-DD>-<slug>.ts` with `defineMigration({ id, phase, risk, description, reason?, dryRun, apply })` instead of ad-hoc `[DO NOT MERGE]` scripts.
-- Register **expand** / backfill steps as `risk: "low"` (`pre-deploy` or `post-deploy` as appropriate) so deploy workflows auto-run them with ledger locking on the dedicated `migrations` DynamoDB table.
+- Register **expand** / backfill steps as `risk: "low"` (`pre-deploy` or `post-deploy` as appropriate) so deploy workflows auto-run them with ledger locking in `SamsDataTable` (`pk = MIGRATION#<id>`, `sk = MIGRATION`; no GSI / ttl).
 - Register **destructive** or contract steps as `risk: "high"` with a non-empty `reason` (risk + rollback). They never auto-apply; run **Run DynamoDB migration** (`workflow_dispatch`) dry-run → owner approval → apply. PRs that touch `migrations/**` or the migration runner/workflow receive the `critical-path` label.
-- Deploy stays fail-closed if a ledger row is `running`. Recover with `bun migrations/cli.ts --mode unlock --id <id>` (apply did not finish) or `--mode mark-done --id <id>` (apply already succeeded), or the same modes on **Run DynamoDB migration**. Do not hand-edit the ledger table.
+- Deploy stays fail-closed if a ledger row is `running`. Recover with `bun migrations/cli.ts --mode unlock --id <id> --confirm` (apply did not finish) or `--mode mark-done --id <id> --confirm` (apply already succeeded), or the same modes on **Run DynamoDB migration**. Do not hand-edit ledger items.
 
 ## Conventions
 

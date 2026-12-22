@@ -7,15 +7,12 @@ import {
   runLedgerRecovery,
   runMigrations,
 } from "./runner";
-import {
-  dynamoTableExists,
-  resolveMigrationsTableName,
-} from "./table-readiness";
+import { dynamoTableExists, resolveLedgerTableName } from "./table-readiness";
 import type { LedgerRecoveryMode } from "./ledger";
 
 const USAGE = `Usage:
   bun migrations/cli.ts --phase <pre-deploy|post-deploy> --mode <dry-run|apply> [--risk <low|high>] [--id <id>] [--environment <dev|prod>]
-  bun migrations/cli.ts --mode <unlock|reset-lock|mark-done> --id <id> [--environment <dev|prod>]
+  bun migrations/cli.ts --mode <unlock|reset-lock|mark-done> --id <id> --confirm [--environment <dev|prod>]
 
 Deploy workflows:
   bun migrations/cli.ts --phase pre-deploy --mode apply --risk low
@@ -25,9 +22,9 @@ Manual high-risk:
   bun migrations/cli.ts --phase post-deploy --mode dry-run --risk high --id <YYYY-MM-DD-slug>
   bun migrations/cli.ts --phase post-deploy --mode apply --risk high --id <YYYY-MM-DD-slug>
 
-Stuck-lock recovery (requires --id; row must currently be running):
-  bun migrations/cli.ts --mode unlock --id <YYYY-MM-DD-slug>
-  bun migrations/cli.ts --mode mark-done --id <YYYY-MM-DD-slug>`;
+Stuck-lock recovery (requires --id and --confirm; row must currently be running):
+  bun migrations/cli.ts --mode unlock --id <YYYY-MM-DD-slug> --confirm
+  bun migrations/cli.ts --mode mark-done --id <YYYY-MM-DD-slug> --confirm`;
 
 type CliMode = "dry-run" | "apply" | LedgerRecoveryMode;
 
@@ -37,6 +34,10 @@ function readFlag(argv: string[], name: string): string | undefined {
     return undefined;
   }
   return argv[index + 1];
+}
+
+function hasFlag(argv: string[], name: string): boolean {
+  return argv.includes(`--${name}`);
 }
 
 function isRecoveryMode(mode: CliMode): mode is LedgerRecoveryMode {
@@ -99,9 +100,17 @@ async function main(): Promise<void> {
       console.error("Lock recovery requires --id <migration-id>");
       process.exit(1);
     }
-    const tableName = resolveMigrationsTableName(env);
+    if (!hasFlag(argv, "confirm")) {
+      console.error(
+        "Lock recovery requires --confirm (refuses to reset or mark-done without explicit confirmation)",
+      );
+      process.exit(1);
+    }
+    const tableName = resolveLedgerTableName(env);
     if (!(await dynamoTableExists(dynamoDBClient, tableName))) {
-      console.error(`Migrations ledger table ${tableName} does not exist`);
+      console.error(
+        `SamsDataTable ${tableName} does not exist (migration ledger storage)`,
+      );
       process.exit(1);
     }
     const result = await runLedgerRecovery({

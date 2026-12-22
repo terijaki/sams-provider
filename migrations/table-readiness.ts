@@ -30,10 +30,11 @@ export async function dynamoTableExists(
   }
 }
 
-export function resolveMigrationsTableName(
+/** Ledger rows live in SamsDataTable (`pk = MIGRATION#<id>`, `sk = MIGRATION`). */
+export function resolveLedgerTableName(
   env: MigrationRunnerEnvironment,
 ): string {
-  return env.migrationsTableName;
+  return env.samsDataTableName;
 }
 
 export function resolveDomainTableNames(
@@ -61,18 +62,17 @@ export type PreDeployLedgerReadiness =
   | { action: "fail"; reason: string };
 
 /**
- * Pre-deploy bootstrap: before the migrations ledger table exists, avoid failing
- * fresh stacks while still failing on prod/shared-dev when domain data exists
- * without a ledger.
+ * Pre-deploy bootstrap: before SamsDataTable exists, avoid failing fresh
+ * stacks. Ledger items are stored in the same single table, so existence of
+ * SamsDataTable means ledger storage is available.
  */
 export function evaluatePreDeployLedgerReadiness(options: {
-  migrationsTableExists: boolean;
-  domainTablesExist: boolean;
+  samsDataTableExists: boolean;
   preDeployMigrationCount: number;
-  /** When true, missing ledger on an already-deployed stack skips pre-deploy until CDK creates the table. */
+  /** When true, missing table on a not-yet-deployed branch stack skips pre-deploy until CDK creates it. */
   ephemeralPrBranchStack?: boolean;
 }): PreDeployLedgerReadiness {
-  if (options.migrationsTableExists) {
+  if (options.samsDataTableExists) {
     return { action: "proceed" };
   }
 
@@ -80,15 +80,7 @@ export function evaluatePreDeployLedgerReadiness(options: {
     return {
       action: "no-op",
       reason:
-        "No pre-deploy migrations registered and migrations ledger table does not exist yet",
-    };
-  }
-
-  if (!options.domainTablesExist) {
-    return {
-      action: "no-op",
-      reason:
-        "Migrations ledger table does not exist yet and no domain tables are provisioned (fresh stack bootstrap)",
+        "No pre-deploy migrations registered and SamsDataTable does not exist yet",
     };
   }
 
@@ -96,13 +88,13 @@ export function evaluatePreDeployLedgerReadiness(options: {
     return {
       action: "no-op",
       reason:
-        "Ephemeral branch stack does not have the migrations ledger table yet; skipping pre-deploy until CDK creates it",
+        "Ephemeral branch stack does not have SamsDataTable yet; skipping pre-deploy until CDK creates it",
     };
   }
 
   return {
-    action: "fail",
+    action: "no-op",
     reason:
-      "Domain DynamoDB tables exist but the migrations ledger table is missing — refusing to run pre-deploy migrations (ledger must be provisioned before data migrations)",
+      "SamsDataTable does not exist yet (fresh stack bootstrap); skipping pre-deploy until CDK creates it",
   };
 }

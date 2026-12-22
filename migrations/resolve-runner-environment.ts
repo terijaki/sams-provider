@@ -1,7 +1,4 @@
-import {
-  computeMigrationsTableName,
-  computeSamsDataTableName,
-} from "@lib/db/env";
+import { computeSamsDataTableName } from "@lib/db/env";
 import { getSanitizedBranch } from "@utils/deploy-branch";
 import { getCdkNaming } from "@utils/cdk-naming";
 
@@ -13,7 +10,6 @@ export type MigrationRunnerEnvironment = {
   isProd: boolean;
   slug: string;
   samsDataTableName: string;
-  migrationsTableName: string;
 };
 
 export function parseRunnerEnvironment(
@@ -41,6 +37,5 @@ export function createRunnerEnvironment(
     isProd,
     slug: envLabel,
     samsDataTableName: computeSamsDataTableName(environment, branch),
-    migrationsTableName: computeMigrationsTableName(environment, branch),
   };
 }

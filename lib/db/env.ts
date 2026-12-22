@@ -31,13 +31,6 @@ export function computeSamsDataTableName(
   return `sams-provider-data-${environment}${computeResourceBranchSuffix(environment, branch)}`;
 }
 
-export function computeMigrationsTableName(
-  environment: string,
-  branch: string,
-): string {
-  return `sams-provider-migrations-${environment}${computeResourceBranchSuffix(environment, branch)}`;
-}
-
 export function computeLogoBucketName(
   environment: string,
   branch: string,

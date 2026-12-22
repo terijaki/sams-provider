@@ -1,10 +1,7 @@
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import type { Construct } from "constructs";
-import {
-  computeMigrationsTableName,
-  computeSamsDataTableName,
-} from "../db/env";
+import { computeSamsDataTableName } from "../db/env";
 import { SamsTableIndexes } from "../db/table-indexes";
 
 interface DataStackProps extends cdk.StackProps {
@@ -17,8 +14,6 @@ interface DataStackProps extends cdk.StackProps {
 export class DataStack extends cdk.Stack {
   public readonly samsDataTable: dynamodb.Table;
   public readonly samsDataTableName: string;
-  public readonly migrationsTable: dynamodb.Table;
-  public readonly migrationsTableName: string;
 
   constructor(scope: Construct, id: string, props: DataStackProps) {
     super(scope, id, props);
@@ -50,17 +45,6 @@ export class DataStack extends cdk.Stack {
       partitionKey: { name: "gsi2pk", type: dynamodb.AttributeType.STRING },
       sortKey: { name: "gsi2sk", type: dynamodb.AttributeType.STRING },
       projectionType: dynamodb.ProjectionType.ALL,
-    });
-
-    this.migrationsTableName = computeMigrationsTableName(environment, branch);
-    this.migrationsTable = new dynamodb.Table(this, "MigrationsTable", {
-      tableName: this.migrationsTableName,
-      partitionKey: {
-        name: "migrationId",
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-      removalPolicy,
     });
   }
 }
