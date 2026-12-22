@@ -20,7 +20,7 @@ Instructions for AI coding agents working in this repository.
 - **Shared account stacks (OIDC + budget, not in `--all`):** local `varlock run -- bun run cdk:deploy:shared` for the **dev** account; prod CI deploys them after merge to `main`.
 - **Register a consumer club (prod by default):** `varlock run -- bun run register --club "Club Name" --account 123456789012`. Use `--environment dev` only for internal tests. See `src/cli/README.md`.
 
-Use **Bun 1.5** (`packageManager: bun@1.5.0`) for install, lint, format, typecheck, and tests. Prefer `varlock run -- bun …` / `bunx cdk …` over removed vite-plus/`vp` / Vitest entrypoints. Do not put an npm-style `--` between `bun run <script>` and its flags. `AGENT=1` (and `--only-failures`) quiet passing output for agents.
+Use **Bun 1.5** (pinned in `.bun-version`; `packageManager: bun@1.5.0`) for install, lint, format, typecheck, and tests. Prefer `varlock run -- bun …` / `bunx cdk …` over removed vite-plus/`vp` / Vitest entrypoints. Do not put an npm-style `--` between `bun run <script>` and its flags. `AGENT=1` (and `--only-failures`) quiet passing output for agents.
 
 ## DynamoDB data migrations
 

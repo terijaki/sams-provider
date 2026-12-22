@@ -34,12 +34,20 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.5.0"
+          bun-version-file: .bun-version
 
       - name: Skip if version already bumped above main
         id: check
         run: |
           git fetch origin main
+          CONTRACT_DIFF=$(git diff --name-only origin/main...HEAD -- \
+            packages/sams-provider-events/src/constants.ts \
+            packages/sams-provider-events/src/schemas.ts \
+            packages/sams-provider-events/src/types.ts)
+          if [ -z "$CONTRACT_DIFF" ]; then
+            echo "state=no_contract_change" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if git cat-file -e "origin/main:packages/sams-provider-events/package.json" 2>/dev/null; then
             MAIN_VERSION=$(git show origin/main:packages/sams-provider-events/package.json | node -pe "JSON.parse(require('fs').readFileSync(0)).version")
           else
