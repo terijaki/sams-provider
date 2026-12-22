@@ -4,7 +4,7 @@ Local toolchain, AWS accounts, and CI for people who operate this repository. Co
 
 ## Prerequisites
 
-- [Bun 1.5.0](https://bun.com/) (`packageManager: bun@1.5.0`)
+- [Bun 1.5.0](https://bun.com/) (pinned in `.bun-version`; `packageManager: bun@1.5.0`)
 - [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
 - [AWS CDK](https://docs.aws.amazon.com/cdk/v2/guide/getting-started.html) (via `bunx cdk` / package scripts)
 
