@@ -1,6 +1,6 @@
 /**
- * Env defaults previously set in vitest.config.ts `test.env`.
- * Loaded via bunfig.toml `[test].preload` for every `bun test` run.
+ * Default test env for every `bun test` run.
+ * Loaded via bunfig.toml `[test].preload`.
  */
 process.env.JSII_DEPRECATED ??= "quiet";
 process.env.VARLOCK_ENV ??= "test";

@@ -17,6 +17,6 @@ ignorePatterns = ["cdk.out/**", "env.d.ts"]
 
 [test]
 preload = ["./scripts/test-preload.ts"]
-# Oracle suites stay out of default unit runs (same as former vitest.config exclude).
-# Override with `bun test --path-ignore-patterns=` when intentionally running them.
+# Oracle suites stay out of default unit runs. Override with
+# `bun test --path-ignore-patterns=` when intentionally running them.
 pathIgnorePatterns = ["**/*oracle*.test.ts", "**/cdk.out/**"]
