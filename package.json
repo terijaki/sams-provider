@@ -25,6 +25,7 @@
     "test:oracle": "bun test --path-ignore-patterns= src/refresh/planner.oracle.property.test.ts",
     "verify": "bun lint --no-script && bun fmt --no-script --check && bun check --no-script && bun test --dots && bun run pack:events",
     "pack:events": "bun run --cwd packages/sams-provider-events build",
+    "migrate": "bun ./migrations/cli.ts",
     "register": "bun ./scripts/sams-provider.ts register",
     "full-sync": "bun ./scripts/sams-provider.ts full-sync",
     "cdk:deploy": "cdk deploy --require-approval=never --concurrency 4",

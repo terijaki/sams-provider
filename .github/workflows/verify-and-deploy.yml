@@ -122,8 +122,26 @@ jobs:
       - name: CDK Diff
         run: bunx cdk diff --all
 
+      - name: Run pre-deploy DynamoDB migrations (low risk)
+        env:
+          MIGRATION_ARTIFACTS_DIR: migration-artifacts
+        run: bun migrations/cli.ts --phase pre-deploy --mode apply --risk low
+
       - name: CDK Deploy
         run: bunx cdk deploy --require-approval never --all --concurrency 4 --outputs-file cdk-outputs.json
+
+      - name: Run post-deploy DynamoDB migrations (low risk)
+        env:
+          MIGRATION_ARTIFACTS_DIR: migration-artifacts
+        run: bun migrations/cli.ts --phase post-deploy --mode apply --risk low
+
+      - name: Upload migration artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-artifacts-${{ github.run_id }}
+          path: migration-artifacts/
+          if-no-files-found: ignore
 
       - name: CDK Diff shared stacks
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

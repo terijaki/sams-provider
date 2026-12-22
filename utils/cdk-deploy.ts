@@ -10,3 +10,14 @@ export function shouldDeployMonitoringStack(args: {
 }): boolean {
   return args.isProd || !args.branch;
 }
+
+/**
+ * Ephemeral per-PR branch stacks in the dev account (not prod, not shared-dev main).
+ * Used by the migration runner to skip cleanly when the ledger table is not yet provisioned.
+ */
+export function isEphemeralBranchStack(args: {
+  isProd: boolean;
+  branch: string;
+}): boolean {
+  return !args.isProd && Boolean(args.branch);
+}

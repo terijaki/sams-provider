@@ -23,6 +23,9 @@ cdk.out
 cdk-outputs.json
 cdk.context.json
 
+# migration runner artifacts (CI uploads migration-artifacts/)
+migration-artifacts/
+
 # build outputs
 dist
 
