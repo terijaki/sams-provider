@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { buildClubSeasonTeamsProjection } from "./club-season-teams";
 
 describe("club-season-teams projection", () => {

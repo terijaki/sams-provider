@@ -7,10 +7,16 @@ linker = "hoisted"
 auto = "disable"
 # 3 days (259200 seconds).
 minimumReleaseAge = 259200
-minimumReleaseAgeExcludes = ["bun-types", "sams-rest-v2"]
+minimumReleaseAgeExcludes = ["@types/bun", "sams-rest-v2"]
 
 [fmt]
 ignorePatterns = ["env.d.ts", "cdk.out/**"]
 
 [lint]
 ignorePatterns = ["cdk.out/**", "env.d.ts"]
+
+[test]
+preload = ["./scripts/test-preload.ts"]
+# Oracle suites stay out of default unit runs (same as former vitest.config exclude).
+# Override with `bun test --path-ignore-patterns=` when intentionally running them.
+pathIgnorePatterns = ["**/*oracle*.test.ts", "**/cdk.out/**"]

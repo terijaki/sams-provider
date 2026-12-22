@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { z } from "zod";
 import { contractPayloadFixtures } from "./contract-fixtures";
 import { SamsEventType } from "./constants";

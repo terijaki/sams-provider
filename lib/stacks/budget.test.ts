@@ -1,6 +1,6 @@
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, it } from "vitest";
+import { describe, it } from "bun:test";
 import { BudgetStack } from "./budget";
 
 describe("BudgetStack", () => {

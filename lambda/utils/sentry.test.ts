@@ -1,12 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 
-const wrapHandler = vi.fn((handler: unknown) => handler);
-const init = vi.fn();
+const wrapHandler = mock((handler: unknown) => handler);
+const init = mock(() => {});
 
-vi.mock("@sentry/aws-serverless", () => ({
+mock.module("@sentry/aws-serverless", () => ({
   init,
   wrapHandler,
 }));
+
+/** Bust ESM module cache so top-level Sentry.init re-runs per case. */
+let sentryImportGeneration = 0;
+
+async function importSentryModule() {
+  return import(`./sentry.ts?test=${++sentryImportGeneration}`);
+}
 
 describe("lambda/utils/sentry", () => {
   const originalSentryDsn = process.env.SENTRY_DSN;
@@ -15,20 +22,18 @@ describe("lambda/utils/sentry", () => {
   beforeEach(() => {
     init.mockClear();
     wrapHandler.mockClear();
-    vi.resetModules();
   });
 
   afterEach(() => {
     process.env.SENTRY_DSN = originalSentryDsn;
     process.env.CDK_ENVIRONMENT = originalCdkEnvironment;
-    vi.resetModules();
   });
 
   it("initializes Sentry disabled when SENTRY_DSN is empty", async () => {
     process.env.SENTRY_DSN = "";
     Reflect.deleteProperty(process.env, "CDK_ENVIRONMENT");
 
-    await import("./sentry");
+    await importSentryModule();
 
     expect(init).toHaveBeenCalledOnce();
     expect(init).toHaveBeenCalledWith({
@@ -42,7 +47,7 @@ describe("lambda/utils/sentry", () => {
     process.env.SENTRY_DSN = "https://example.ingest.sentry.io/1";
     process.env.CDK_ENVIRONMENT = "prod";
 
-    await import("./sentry");
+    await importSentryModule();
 
     expect(init).toHaveBeenCalledWith({
       dsn: "https://example.ingest.sentry.io/1",
@@ -56,7 +61,7 @@ describe("lambda/utils/sentry", () => {
     process.env.SENTRY_DSN = "https://example.ingest.sentry.io/1";
     process.env.CDK_ENVIRONMENT = "dev";
 
-    await import("./sentry");
+    await importSentryModule();
 
     expect(init).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -68,8 +73,8 @@ describe("lambda/utils/sentry", () => {
   it("delegates to Sentry.wrapHandler with captureTimeoutWarning enabled", async () => {
     process.env.SENTRY_DSN = "";
     const { SENTRY_CAPTURE_TIMEOUT_WARNING, wrapLambdaHandler } =
-      await import("./sentry");
-    const inner = vi.fn(async () => ({ ok: true }));
+      await importSentryModule();
+    const inner = mock(async () => ({ ok: true }));
 
     const wrapped = wrapLambdaHandler(inner);
     await wrapped({}, {} as never, () => undefined);

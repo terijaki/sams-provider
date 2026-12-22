@@ -1,6 +1,6 @@
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { GitHubOidcStack } from "./github-oidc";
 import { GITHUB, githubActionsOidcTrustSubjects } from "@utils/github-oidc";
 

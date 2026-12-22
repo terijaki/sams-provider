@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { SamsEventType } from "sams-provider-events";
 import { contractPayloadFixtures } from "../../packages/sams-provider-events/src/contract-fixtures";
 import { createEventEnvelope } from "./envelope";

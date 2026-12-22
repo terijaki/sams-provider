@@ -21,8 +21,9 @@
     "lint": "bun lint --no-script",
     "fmt": "bun fmt --no-script",
     "check": "bun check --no-script",
-    "test": "vitest run",
-    "verify": "bun lint --no-script && bun fmt --no-script --check && bun check --no-script && vitest run --reporter=dot && bun run pack:events",
+    "test": "bun test",
+    "test:oracle": "bun test --path-ignore-patterns= src/refresh/planner.oracle.property.test.ts",
+    "verify": "bun lint --no-script && bun fmt --no-script --check && bun check --no-script && bun test --dots && bun run pack:events",
     "pack:events": "bun run --cwd packages/sams-provider-events build",
     "register": "bun ./scripts/sams-provider.ts register",
     "full-sync": "bun ./scripts/sams-provider.ts full-sync",
@@ -62,18 +63,16 @@
     "@aws-sdk/client-lambda": "3.1189.0",
     "@tanstack/oracles": "^0.0.6",
     "@types/aws-lambda": "^8.10.164",
+    "@types/bun": "1.5.0",
     "@types/node": "^26.6.4",
     "aws-cdk": "^2.1150.0",
     "aws-cdk-lib": "^2.274.0",
     "aws-sdk-client-mock": "^4.1.0",
-    "bun-types": "1.5.0",
     "constructs": "^10.8.1",
     "esbuild": "^0.28.2",
     "fast-check": "^4",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "typescript": "^7.0.2"
   },
   "overrides": {
     "minimatch": "11.0.12"

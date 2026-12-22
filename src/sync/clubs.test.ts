@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { SAMS_ENTITY_TTL_DAYS } from "../config/constants";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import {
@@ -479,24 +479,24 @@ describe("syncAssociationClubs", () => {
 });
 
 describe("fetchLogoAndKey", () => {
+  afterEach(() => {
+    mock.restore();
+  });
+
   it("sniffs JPEG bodies for mislabeled PNG URLs", async () => {
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () =>
+    spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(jpeg, {
         status: 200,
         headers: { "content-type": "image/png" },
-      });
+      }),
+    );
 
-    try {
-      const result = await fetchLogoAndKey({
-        sportsclubUuid: "club-jpeg",
-        logoUrl: "https://sams.example/BEG_Logo.png",
-      });
-      expect(result?.contentType).toBe("image/jpeg");
-      expect(result?.key).toBe("sams-logos/club-jpeg.jpg");
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    const result = await fetchLogoAndKey({
+      sportsclubUuid: "club-jpeg",
+      logoUrl: "https://sams.example/BEG_Logo.png",
+    });
+    expect(result?.contentType).toBe("image/jpeg");
+    expect(result?.key).toBe("sams-logos/club-jpeg.jpg");
   });
 });
