@@ -12,6 +12,7 @@ import {
 } from "bun:test";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { GetCommand, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { migrationLedgerPk, SK_MIGRATION } from "@lib/db/key-constants";
 import {
   defineMigration,
   isDefinedMigration,
@@ -28,6 +29,7 @@ import {
   getLedgerItem,
   markMigrationDone,
   markMigrationFailed,
+  migrationLedgerKey,
   recoverMigrationLock,
 } from "./ledger";
 import { evaluatePreDeployLedgerReadiness } from "./table-readiness";
@@ -54,9 +56,18 @@ function testEnv(
     isProd: false,
     slug: "dev-test",
     samsDataTableName: "sams-provider-data-dev-test",
-    migrationsTableName: "sams-provider-migrations-dev-test",
     ...overrides,
   };
+}
+
+function ledgerStoreKey(migrationId: string): string {
+  return `${migrationLedgerPk(migrationId)}|${SK_MIGRATION}`;
+}
+
+function storeKeyFromCommandKey(
+  key: Record<string, unknown> | undefined,
+): string {
+  return `${key?.pk as string}|${key?.sk as string}`;
 }
 
 describe("defineMigration", () => {
@@ -109,24 +120,24 @@ describe("migration contract (repository)", () => {
 });
 
 describe("ledger locking", () => {
-  const tableName = "test-migrations";
+  const tableName = "sams-provider-data-test";
   let store: Record<string, Record<string, unknown>>;
 
   function createMockDocClient() {
     return {
       send: mock(async (command: GetCommand | PutCommand | UpdateCommand) => {
         if (command instanceof GetCommand) {
-          const key = command.input.Key?.migrationId as string;
+          const key = storeKeyFromCommandKey(command.input.Key);
           const item = store[key];
           return { Item: item };
         }
         if (command instanceof PutCommand) {
           const item = command.input.Item as Record<string, unknown>;
-          const migrationId = item.migrationId as string;
-          const existing = store[migrationId];
+          const key = `${item.pk as string}|${item.sk as string}`;
+          const existing = store[key];
           const status = existing?.status as string | undefined;
           const expression = command.input.ConditionExpression ?? "";
-          if (expression.includes("attribute_not_exists")) {
+          if (expression.includes("attribute_not_exists(pk)")) {
             if (existing && status !== "failed") {
               throw new ConditionalCheckFailedException({
                 message: "conditional",
@@ -134,12 +145,12 @@ describe("ledger locking", () => {
               });
             }
           }
-          store[migrationId] = { ...item };
+          store[key] = { ...item };
           return {};
         }
         if (command instanceof UpdateCommand) {
-          const migrationId = command.input.Key?.migrationId as string;
-          const existing = store[migrationId];
+          const key = storeKeyFromCommandKey(command.input.Key);
+          const existing = store[key];
           if (!existing) {
             throw new Error("missing");
           }
@@ -150,7 +161,7 @@ describe("ledger locking", () => {
               failedAt: _removedFailedAt,
               ...rest
             } = existing;
-            store[migrationId] = {
+            store[key] = {
               ...rest,
               status: "done",
               appliedAt: values[":appliedAt"],
@@ -158,7 +169,7 @@ describe("ledger locking", () => {
             };
           }
           if (values[":failed"]) {
-            store[migrationId] = {
+            store[key] = {
               ...existing,
               status: "failed",
               failedAt: values[":failedAt"],
@@ -176,8 +187,44 @@ describe("ledger locking", () => {
     store = {};
   });
 
+  it("uses MIGRATION# pk and MIGRATION sk without GSI or ttl", async () => {
+    const docClient = createMockDocClient();
+    const lock = await acquireMigrationLock(docClient as never, tableName, {
+      migrationId: "2026-01-01-a",
+      phase: "post-deploy",
+      risk: "low",
+      startedAt: new Date().toISOString(),
+    });
+    expect(lock).toEqual({ outcome: "acquired" });
+    const item = await getLedgerItem(
+      docClient as never,
+      tableName,
+      "2026-01-01-a",
+    );
+    expect(item).toMatchObject({
+      pk: "MIGRATION#2026-01-01-a",
+      sk: "MIGRATION",
+      migrationId: "2026-01-01-a",
+      status: "running",
+    });
+    expect(item).not.toHaveProperty("ttl");
+    expect(item).not.toHaveProperty("gsi1pk");
+    expect(item).not.toHaveProperty("gsi1sk");
+    expect(item).not.toHaveProperty("gsi2pk");
+    expect(item).not.toHaveProperty("gsi2sk");
+    expect(item).not.toHaveProperty("_et");
+    expect(migrationLedgerKey("2026-01-01-a")).toEqual({
+      pk: "MIGRATION#2026-01-01-a",
+      sk: "MIGRATION",
+    });
+  });
+
   it("skips when migration is already done", async () => {
-    store["2026-01-01-a"] = { migrationId: "2026-01-01-a", status: "done" };
+    store[ledgerStoreKey("2026-01-01-a")] = {
+      ...migrationLedgerKey("2026-01-01-a"),
+      migrationId: "2026-01-01-a",
+      status: "done",
+    };
     const docClient = createMockDocClient();
     const lock = await acquireMigrationLock(docClient as never, tableName, {
       migrationId: "2026-01-01-a",
@@ -189,7 +236,8 @@ describe("ledger locking", () => {
   });
 
   it("blocks when migration is running", async () => {
-    store["2026-01-01-a"] = {
+    store[ledgerStoreKey("2026-01-01-a")] = {
+      ...migrationLedgerKey("2026-01-01-a"),
       migrationId: "2026-01-01-a",
       status: "running",
     };
@@ -204,7 +252,8 @@ describe("ledger locking", () => {
   });
 
   it("retries after failed status", async () => {
-    store["2026-01-01-a"] = {
+    store[ledgerStoreKey("2026-01-01-a")] = {
+      ...migrationLedgerKey("2026-01-01-a"),
       migrationId: "2026-01-01-a",
       status: "failed",
     };
@@ -223,7 +272,8 @@ describe("ledger locking", () => {
   });
 
   it("marks done and failed", async () => {
-    store["2026-01-01-a"] = {
+    store[ledgerStoreKey("2026-01-01-a")] = {
+      ...migrationLedgerKey("2026-01-01-a"),
       migrationId: "2026-01-01-a",
       status: "running",
     };
@@ -232,9 +282,10 @@ describe("ledger locking", () => {
       appliedAt: "t1",
       stats: { updated: 1 },
     });
-    expect(store["2026-01-01-a"]?.status).toBe("done");
+    expect(store[ledgerStoreKey("2026-01-01-a")]?.status).toBe("done");
 
-    store["2026-01-01-b"] = {
+    store[ledgerStoreKey("2026-01-01-b")] = {
+      ...migrationLedgerKey("2026-01-01-b"),
       migrationId: "2026-01-01-b",
       status: "running",
     };
@@ -242,11 +293,12 @@ describe("ledger locking", () => {
       failedAt: "t2",
       error: "boom",
     });
-    expect(store["2026-01-01-b"]?.status).toBe("failed");
+    expect(store[ledgerStoreKey("2026-01-01-b")]?.status).toBe("failed");
   });
 
   it("markMigrationDone clears a prior error field when retrying after failure", async () => {
-    store["2026-01-01-retry"] = {
+    store[ledgerStoreKey("2026-01-01-retry")] = {
+      ...migrationLedgerKey("2026-01-01-retry"),
       migrationId: "2026-01-01-retry",
       status: "running",
       error: "previous attempt",
@@ -257,7 +309,8 @@ describe("ledger locking", () => {
       appliedAt: "t1",
       stats: { updated: 2 },
     });
-    expect(store["2026-01-01-retry"]).toEqual({
+    expect(store[ledgerStoreKey("2026-01-01-retry")]).toEqual({
+      ...migrationLedgerKey("2026-01-01-retry"),
       migrationId: "2026-01-01-retry",
       status: "done",
       appliedAt: "t1",
@@ -267,42 +320,49 @@ describe("ledger locking", () => {
 });
 
 describe("pre-deploy readiness", () => {
-  it("no-ops on fresh stack without ledger", () => {
+  it("no-ops on fresh stack without SamsDataTable", () => {
     expect(
       evaluatePreDeployLedgerReadiness({
-        migrationsTableExists: false,
-        domainTablesExist: false,
+        samsDataTableExists: false,
         preDeployMigrationCount: 0,
       }).action,
     ).toBe("no-op");
   });
 
-  it("fails on prod/shared-dev when domain tables exist but ledger is missing with migrations registered", () => {
+  it("proceeds when SamsDataTable exists", () => {
     expect(
       evaluatePreDeployLedgerReadiness({
-        migrationsTableExists: false,
-        domainTablesExist: true,
+        samsDataTableExists: true,
         preDeployMigrationCount: 1,
-        ephemeralPrBranchStack: false,
       }),
-    ).toEqual({
-      action: "fail",
-      reason: expect.stringContaining("ledger table is missing"),
-    });
+    ).toEqual({ action: "proceed" });
   });
 
-  it("no-ops on ephemeral PR branch stacks when domain tables exist but ledger is missing", () => {
+  it("no-ops on ephemeral PR branch stacks when SamsDataTable is missing", () => {
     expect(
       evaluatePreDeployLedgerReadiness({
-        migrationsTableExists: false,
-        domainTablesExist: true,
+        samsDataTableExists: false,
         preDeployMigrationCount: 1,
         ephemeralPrBranchStack: true,
       }),
     ).toEqual({
       action: "no-op",
       reason:
-        "Ephemeral branch stack does not have the migrations ledger table yet; skipping pre-deploy until CDK creates it",
+        "Ephemeral branch stack does not have SamsDataTable yet; skipping pre-deploy until CDK creates it",
+    });
+  });
+
+  it("no-ops on shared-dev/prod fresh stacks when SamsDataTable is missing", () => {
+    expect(
+      evaluatePreDeployLedgerReadiness({
+        samsDataTableExists: false,
+        preDeployMigrationCount: 1,
+        ephemeralPrBranchStack: false,
+      }),
+    ).toEqual({
+      action: "no-op",
+      reason:
+        "SamsDataTable does not exist yet (fresh stack bootstrap); skipping pre-deploy until CDK creates it",
     });
   });
 });
@@ -386,7 +446,7 @@ describe("runSingleMigration", () => {
         env: testEnv(),
         docClient: {} as never,
         dynamoClient: {} as never,
-        migrationsTableName: "ledger",
+        ledgerTableName: "sams-provider-data-dev-test",
         artifactsDir,
       });
       expect(dryRun).toHaveBeenCalled();
@@ -406,7 +466,8 @@ describe("runSingleMigration", () => {
     });
 
     const store: Record<string, Record<string, unknown>> = {
-      "2026-01-01-concurrent": {
+      [ledgerStoreKey("2026-01-01-concurrent")]: {
+        ...migrationLedgerKey("2026-01-01-concurrent"),
         migrationId: "2026-01-01-concurrent",
         status: "running",
       },
@@ -415,7 +476,7 @@ describe("runSingleMigration", () => {
     const docClient = {
       send: mock(async (command: GetCommand | PutCommand | UpdateCommand) => {
         if (command instanceof GetCommand) {
-          const key = command.input.Key?.migrationId as string;
+          const key = storeKeyFromCommandKey(command.input.Key);
           return { Item: store[key] };
         }
         throw new Error("unexpected");
@@ -428,7 +489,7 @@ describe("runSingleMigration", () => {
       env: testEnv(),
       docClient: docClient as never,
       dynamoClient: {} as never,
-      migrationsTableName: "ledger",
+      ledgerTableName: "sams-provider-data-dev-test",
     });
 
     expect(result.exitCode).toBe(1);
@@ -437,6 +498,7 @@ describe("runSingleMigration", () => {
       formatBlockedRunningMessage("2026-01-01-concurrent"),
     );
     expect(result.row.statsSummary).toContain("--mode unlock");
+    expect(result.row.statsSummary).toContain("--confirm");
     expect(result.row.statsSummary).toContain("--mode mark-done");
   });
 
@@ -458,12 +520,13 @@ describe("runSingleMigration", () => {
     const docClient = {
       send: mock(async (command: GetCommand | PutCommand | UpdateCommand) => {
         if (command instanceof GetCommand) {
-          const key = command.input.Key?.migrationId as string;
+          const key = storeKeyFromCommandKey(command.input.Key);
           return { Item: store[key] };
         }
         if (command instanceof PutCommand) {
           const item = command.input.Item as Record<string, unknown>;
-          store[item.migrationId as string] = { ...item };
+          const key = `${item.pk as string}|${item.sk as string}`;
+          store[key] = { ...item };
           return {};
         }
         if (command instanceof UpdateCommand) {
@@ -474,9 +537,9 @@ describe("runSingleMigration", () => {
           }
           if (values[":failed"]) {
             failedUpdates += 1;
-            const migrationId = command.input.Key?.migrationId as string;
-            store[migrationId] = {
-              ...store[migrationId],
+            const key = storeKeyFromCommandKey(command.input.Key);
+            store[key] = {
+              ...store[key],
               status: "failed",
             };
           }
@@ -492,7 +555,7 @@ describe("runSingleMigration", () => {
       env: testEnv(),
       docClient: docClient as never,
       dynamoClient: {} as never,
-      migrationsTableName: "ledger",
+      ledgerTableName: "sams-provider-data-dev-test",
       finalizeSleep: async () => {},
       finalizeMaxAttempts: 3,
     });
@@ -500,7 +563,9 @@ describe("runSingleMigration", () => {
     expect(apply).toHaveBeenCalled();
     expect(doneAttempts).toBe(3);
     expect(failedUpdates).toBe(0);
-    expect(store["2026-01-01-finalize"]?.status).toBe("running");
+    expect(store[ledgerStoreKey("2026-01-01-finalize")]?.status).toBe(
+      "running",
+    );
     expect(result.exitCode).toBe(1);
     expect(result.row.status).toBe("finalize-failed");
   });
@@ -515,27 +580,27 @@ describe("runMigrations", () => {
     const docClient = {
       send: mock(async (command: GetCommand | PutCommand | UpdateCommand) => {
         if (command instanceof GetCommand) {
-          const migrationId = command.input.Key?.migrationId as string;
-          return { Item: ledgerStore[migrationId] };
+          const key = storeKeyFromCommandKey(command.input.Key);
+          return { Item: ledgerStore[key] };
         }
         if (command instanceof PutCommand) {
           const item = command.input.Item as Record<string, unknown>;
-          const migrationId = item.migrationId as string;
-          ledgerStore[migrationId] = { ...item };
+          const key = `${item.pk as string}|${item.sk as string}`;
+          ledgerStore[key] = { ...item };
           return {};
         }
         if (command instanceof UpdateCommand) {
-          const migrationId = command.input.Key?.migrationId as string;
-          const existing = ledgerStore[migrationId];
+          const key = storeKeyFromCommandKey(command.input.Key);
+          const existing = ledgerStore[key];
           const values = command.input.ExpressionAttributeValues ?? {};
           if (values[":failed"]) {
-            ledgerStore[migrationId] = {
+            ledgerStore[key] = {
               ...existing,
               status: "failed",
             };
           }
           if (values[":done"]) {
-            ledgerStore[migrationId] = {
+            ledgerStore[key] = {
               ...existing,
               status: "done",
               stats: values[":stats"],
@@ -577,10 +642,6 @@ describe("runMigrations", () => {
       tableReadiness,
       "dynamoTableExists",
     ).mockResolvedValue(true);
-    const domainSpy = spyOn(
-      tableReadiness,
-      "anyDomainTableExists",
-    ).mockResolvedValue(true);
 
     const artifactsDir = mkdtempSync(
       path.join(tmpdir(), "migration-run-artifacts-"),
@@ -603,12 +664,11 @@ describe("runMigrations", () => {
     } finally {
       loadSpy.mockRestore();
       tableSpy.mockRestore();
-      domainSpy.mockRestore();
       rmSync(artifactsDir, { recursive: true, force: true });
     }
   });
 
-  it("skips cleanly on ephemeral pre-deploy when ledger is missing", async () => {
+  it("skips cleanly on ephemeral pre-deploy when SamsDataTable is missing", async () => {
     const loadSpy = spyOn(discover, "loadAllMigrations").mockResolvedValue([
       {
         filename: "2026-01-01-expand.ts",
@@ -626,10 +686,6 @@ describe("runMigrations", () => {
       tableReadiness,
       "dynamoTableExists",
     ).mockResolvedValue(false);
-    const domainSpy = spyOn(
-      tableReadiness,
-      "anyDomainTableExists",
-    ).mockResolvedValue(true);
     const ephemeralSpy = spyOn(
       tableReadiness,
       "isEphemeralPrBranchStack",
@@ -647,17 +703,17 @@ describe("runMigrations", () => {
       });
       expect(result.exitCode).toBe(0);
       expect(result.markdown).toContain("Ephemeral branch stack");
+      expect(result.markdown).toContain("SamsDataTable");
     } finally {
       loadSpy.mockRestore();
       tableSpy.mockRestore();
-      domainSpy.mockRestore();
       ephemeralSpy.mockRestore();
     }
   });
 });
 
 describe("operator lock recovery", () => {
-  const tableName = "test-migrations";
+  const tableName = "sams-provider-data-test";
 
   function createRecoveryDocClient(
     store: Record<string, Record<string, unknown>>,
@@ -665,12 +721,12 @@ describe("operator lock recovery", () => {
     return {
       send: mock(async (command: GetCommand | PutCommand | UpdateCommand) => {
         if (command instanceof GetCommand) {
-          const key = command.input.Key?.migrationId as string;
+          const key = storeKeyFromCommandKey(command.input.Key);
           return { Item: store[key] };
         }
         if (command instanceof UpdateCommand) {
-          const migrationId = command.input.Key?.migrationId as string;
-          const existing = store[migrationId];
+          const key = storeKeyFromCommandKey(command.input.Key);
+          const existing = store[key];
           const values = command.input.ExpressionAttributeValues ?? {};
           if (!existing || existing.status !== "running") {
             throw new ConditionalCheckFailedException({
@@ -679,7 +735,7 @@ describe("operator lock recovery", () => {
             });
           }
           if (values[":done"]) {
-            store[migrationId] = {
+            store[key] = {
               ...existing,
               status: "done",
               appliedAt: values[":appliedAt"],
@@ -690,7 +746,7 @@ describe("operator lock recovery", () => {
             return {};
           }
           if (values[":failed"]) {
-            store[migrationId] = {
+            store[key] = {
               ...existing,
               status: "failed",
               failedAt: values[":failedAt"],
@@ -709,11 +765,13 @@ describe("operator lock recovery", () => {
 
   it("unlocks a running row and rejects a done row", async () => {
     const store: Record<string, Record<string, unknown>> = {
-      "2026-01-01-stuck": {
+      [ledgerStoreKey("2026-01-01-stuck")]: {
+        ...migrationLedgerKey("2026-01-01-stuck"),
         migrationId: "2026-01-01-stuck",
         status: "running",
       },
-      "2026-01-01-done": {
+      [ledgerStoreKey("2026-01-01-done")]: {
+        ...migrationLedgerKey("2026-01-01-done"),
         migrationId: "2026-01-01-done",
         status: "done",
       },
@@ -731,8 +789,10 @@ describe("operator lock recovery", () => {
       previousStatus: "running",
       nextStatus: "failed",
     });
-    expect(store["2026-01-01-stuck"]?.status).toBe("failed");
-    expect(store["2026-01-01-stuck"]?.recoveryMode).toBe("unlock");
+    expect(store[ledgerStoreKey("2026-01-01-stuck")]?.status).toBe("failed");
+    expect(store[ledgerStoreKey("2026-01-01-stuck")]?.recoveryMode).toBe(
+      "unlock",
+    );
 
     const rejected = await recoverMigrationLock(docClient as never, tableName, {
       migrationId: "2026-01-01-done",
@@ -741,16 +801,18 @@ describe("operator lock recovery", () => {
       recoveredBy: "operator",
     });
     expect(rejected.outcome).toBe("rejected");
-    expect(store["2026-01-01-done"]?.status).toBe("done");
+    expect(store[ledgerStoreKey("2026-01-01-done")]?.status).toBe("done");
   });
 
   it("marks a running row done and rejects mark-done on a done row", async () => {
     const store: Record<string, Record<string, unknown>> = {
-      "2026-01-01-applied": {
+      [ledgerStoreKey("2026-01-01-applied")]: {
+        ...migrationLedgerKey("2026-01-01-applied"),
         migrationId: "2026-01-01-applied",
         status: "running",
       },
-      "2026-01-01-done": {
+      [ledgerStoreKey("2026-01-01-done")]: {
+        ...migrationLedgerKey("2026-01-01-done"),
         migrationId: "2026-01-01-done",
         status: "done",
       },
@@ -768,7 +830,7 @@ describe("operator lock recovery", () => {
       previousStatus: "running",
       nextStatus: "done",
     });
-    expect(store["2026-01-01-applied"]?.status).toBe("done");
+    expect(store[ledgerStoreKey("2026-01-01-applied")]?.status).toBe("done");
 
     const rejected = await recoverMigrationLock(docClient as never, tableName, {
       migrationId: "2026-01-01-done",
@@ -777,12 +839,13 @@ describe("operator lock recovery", () => {
       recoveredBy: "operator",
     });
     expect(rejected.outcome).toBe("rejected");
-    expect(store["2026-01-01-done"]?.status).toBe("done");
+    expect(store[ledgerStoreKey("2026-01-01-done")]?.status).toBe("done");
   });
 
   it("writes recovery summary for unlock via runLedgerRecovery", async () => {
     const store: Record<string, Record<string, unknown>> = {
-      "2026-01-01-stuck": {
+      [ledgerStoreKey("2026-01-01-stuck")]: {
+        ...migrationLedgerKey("2026-01-01-stuck"),
         migrationId: "2026-01-01-stuck",
         status: "running",
       },
@@ -804,7 +867,7 @@ describe("operator lock recovery", () => {
       });
       expect(result.exitCode).toBe(0);
       expect(result.markdown).toContain("running → failed");
-      expect(store["2026-01-01-stuck"]?.status).toBe("failed");
+      expect(store[ledgerStoreKey("2026-01-01-stuck")]?.status).toBe("failed");
     } finally {
       tableSpy.mockRestore();
     }

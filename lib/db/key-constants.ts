@@ -1,5 +1,8 @@
 export const SK_METADATA = "METADATA";
 
+/** Sort key for migration ledger items in SamsDataTable (no GSI / ttl). */
+export const SK_MIGRATION = "MIGRATION";
+
 export const samsClubPk = (sportsclubUuid: string): string =>
   `club#${sportsclubUuid}`;
 export const samsAssociationPk = (uuid: string): string =>
@@ -12,3 +15,7 @@ export const samsMatchPk = (uuid: string): string => `match#${uuid}`;
 export const samsSyncMetaPk = (job: string): string => `sync#${job}`;
 export const samsProjectionPk = (kind: string, id: string): string =>
   `projection#${kind}#${id}`;
+
+/** Partition key for a migration ledger row (`MIGRATION#<id>`). */
+export const migrationLedgerPk = (migrationId: string): string =>
+  `MIGRATION#${migrationId}`;

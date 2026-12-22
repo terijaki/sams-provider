@@ -70,6 +70,14 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Guard prod migrations to main
+        if: inputs.environment == 'prod'
+        run: |
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::prod migrations must run from refs/heads/main (got ${{ github.ref }})."
+            exit 1
+          fi
+
       - name: Require AWS role ARN
         env:
           AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
@@ -94,6 +102,7 @@ jobs:
             bun migrations/cli.ts \
               --mode "${{ inputs.mode }}" \
               --id "${{ inputs.migration_id }}" \
+              --confirm \
               --environment "${{ inputs.environment }}"
           else
             bun migrations/cli.ts \

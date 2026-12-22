@@ -31,11 +31,10 @@ import {
   type MigrationResultRow,
 } from "./summary";
 import {
-  anyDomainTableExists,
   dynamoTableExists,
   evaluatePreDeployLedgerReadiness,
   isEphemeralPrBranchStack,
-  resolveMigrationsTableName,
+  resolveLedgerTableName,
 } from "./table-readiness";
 
 export type MigrationRunnerLogger = MigrationContext["logger"];
@@ -55,7 +54,8 @@ export type RunSingleMigrationOptions = {
   env: MigrationRunnerEnvironment;
   docClient: DynamoDBDocumentClient;
   dynamoClient: DynamoDBClientType;
-  migrationsTableName: string;
+  /** SamsDataTable name (ledger rows live here). */
+  ledgerTableName: string;
   logger?: MigrationRunnerLogger;
   artifactsDir?: string;
   gitSha?: string;
@@ -74,8 +74,8 @@ export function formatBlockedRunningMessage(migrationId: string): string {
     `Migration ${migrationId} is already running (ledger lock). Refuse to run twice.`,
     "Automated deploy stays fail-closed on a running lock (apply state is unknown).",
     "Operator recovery (does not hand-edit DynamoDB):",
-    `  bun migrations/cli.ts --mode unlock --id ${migrationId} --environment <dev|prod>`,
-    `  bun migrations/cli.ts --mode mark-done --id ${migrationId} --environment <dev|prod>`,
+    `  bun migrations/cli.ts --mode unlock --id ${migrationId} --confirm --environment <dev|prod>`,
+    `  bun migrations/cli.ts --mode mark-done --id ${migrationId} --confirm --environment <dev|prod>`,
     'Or run GitHub Actions workflow "Run DynamoDB migration" with mode unlock (retry apply) or mark-done (apply already succeeded) and the same migration_id.',
     "Use unlock/reset-lock only if apply did not complete; use mark-done if apply already succeeded but ledger finalization failed.",
   ].join("\n");
@@ -91,7 +91,6 @@ function createMigrationContext(
     branch: options.env.branch,
     tables: {
       samsData: options.env.samsDataTableName,
-      migrations: options.migrationsTableName,
     },
     logger,
     artifactsDir: options.artifactsDir,
@@ -144,7 +143,7 @@ export async function runSingleMigration(
   const startedAt = new Date().toISOString();
   const lock = await acquireMigrationLock(
     options.docClient,
-    options.migrationsTableName,
+    options.ledgerTableName,
     {
       migrationId: migration.id,
       phase: migration.phase,
@@ -193,7 +192,7 @@ export async function runSingleMigration(
     try {
       await markMigrationFailed(
         options.docClient,
-        options.migrationsTableName,
+        options.ledgerTableName,
         migration.id,
         {
           failedAt: new Date().toISOString(),
@@ -279,7 +278,7 @@ async function markMigrationDoneWithRetry(
     try {
       await markMigrationDone(
         options.docClient,
-        options.migrationsTableName,
+        options.ledgerTableName,
         migrationId,
         done,
       );
@@ -311,14 +310,14 @@ export async function runLedgerRecovery(
   const logger = options.logger ?? defaultLogger;
   const artifactsDir = options.artifactsDir;
   await ensureMigrationArtifactsDir(artifactsDir);
-  const migrationsTableName = resolveMigrationsTableName(options.env);
+  const ledgerTableName = resolveLedgerTableName(options.env);
 
   const tableExists = await dynamoTableExists(
     options.dynamoClient,
-    migrationsTableName,
+    ledgerTableName,
   );
   if (!tableExists) {
-    const reason = `Migrations ledger table ${migrationsTableName} does not exist`;
+    const reason = `SamsDataTable ${ledgerTableName} does not exist (migration ledger storage)`;
     logger.error(reason);
     const markdown = buildMigrationSummaryMarkdown({
       title: `DynamoDB migration lock recovery (${options.mode})`,
@@ -345,7 +344,7 @@ export async function runLedgerRecovery(
   const recoveredAt = new Date().toISOString();
   const result = await recoverMigrationLock(
     options.docClient,
-    migrationsTableName,
+    ledgerTableName,
     {
       migrationId: options.migrationId,
       mode: options.mode,
@@ -461,14 +460,10 @@ export async function runMigrations(
   const artifactsDir = options.artifactsDir;
   await ensureMigrationArtifactsDir(artifactsDir);
 
-  const migrationsTableName = resolveMigrationsTableName(options.env);
-  const migrationsTableExists = await dynamoTableExists(
+  const ledgerTableName = resolveLedgerTableName(options.env);
+  const samsDataTableExists = await dynamoTableExists(
     dynamoClient,
-    migrationsTableName,
-  );
-  const domainTablesExist = await anyDomainTableExists(
-    dynamoClient,
-    options.env,
+    ledgerTableName,
   );
 
   const allMigrations = await loadAllMigrations();
@@ -519,8 +514,7 @@ export async function runMigrations(
 
   if (options.phase === "pre-deploy" && options.mode === "apply") {
     const readiness = evaluatePreDeployLedgerReadiness({
-      migrationsTableExists,
-      domainTablesExist,
+      samsDataTableExists,
       preDeployMigrationCount: phaseMigrations.length,
       ephemeralPrBranchStack: isEphemeralPrBranchStack(options.env),
     });
@@ -578,8 +572,8 @@ export async function runMigrations(
     }
   }
 
-  if (options.mode === "apply" && !migrationsTableExists) {
-    const reason = `Migrations ledger table ${migrationsTableName} does not exist`;
+  if (options.mode === "apply" && !samsDataTableExists) {
+    const reason = `SamsDataTable ${ledgerTableName} does not exist (migration ledger storage)`;
     logger.error(reason);
     const markdown = buildMigrationSummaryMarkdown({
       title: `DynamoDB migrations (${options.phase})`,
@@ -632,7 +626,7 @@ export async function runMigrations(
       env: options.env,
       docClient,
       dynamoClient,
-      migrationsTableName,
+      ledgerTableName,
       logger,
       artifactsDir,
       gitSha: options.gitSha ?? process.env.GITHUB_SHA,

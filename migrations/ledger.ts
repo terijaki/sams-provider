@@ -5,6 +5,7 @@ import {
   UpdateCommand,
   type DynamoDBDocumentClient,
 } from "@aws-sdk/lib-dynamodb";
+import { migrationLedgerPk, SK_MIGRATION } from "@lib/db/key-constants";
 import type {
   MigrationPhase,
   MigrationRisk,
@@ -14,6 +15,8 @@ import type {
 export type MigrationLedgerStatus = "running" | "done" | "failed";
 
 export type MigrationLedgerItem = {
+  pk: string;
+  sk: string;
   migrationId: string;
   status: MigrationLedgerStatus;
   phase: MigrationPhase;
@@ -28,6 +31,16 @@ export type MigrationLedgerItem = {
   recoveredBy?: string;
   recoveryMode?: "unlock" | "reset-lock" | "mark-done";
 };
+
+export function migrationLedgerKey(migrationId: string): {
+  pk: string;
+  sk: string;
+} {
+  return {
+    pk: migrationLedgerPk(migrationId),
+    sk: SK_MIGRATION,
+  };
+}
 
 export class MigrationLedgerConflictError extends Error {
   readonly migrationId: string;
@@ -53,7 +66,7 @@ export async function getLedgerItem(
   const response = await docClient.send(
     new GetCommand({
       TableName: tableName,
-      Key: { migrationId },
+      Key: migrationLedgerKey(migrationId),
       ConsistentRead: true,
     }),
   );
@@ -88,7 +101,9 @@ export async function acquireMigrationLock(
     return { outcome: "blocked-running" };
   }
 
+  const key = migrationLedgerKey(options.migrationId);
   const item: MigrationLedgerItem = {
+    ...key,
     migrationId: options.migrationId,
     status: "running",
     phase: options.phase,
@@ -102,8 +117,7 @@ export async function acquireMigrationLock(
       new PutCommand({
         TableName: tableName,
         Item: item,
-        ConditionExpression:
-          "attribute_not_exists(migrationId) OR #status = :failed",
+        ConditionExpression: "attribute_not_exists(pk) OR #status = :failed",
         ExpressionAttributeNames: { "#status": "status" },
         ExpressionAttributeValues: { ":failed": "failed" },
       }),
@@ -141,7 +155,7 @@ export async function markMigrationDone(
   await docClient.send(
     new UpdateCommand({
       TableName: tableName,
-      Key: { migrationId },
+      Key: migrationLedgerKey(migrationId),
       ConditionExpression: "#status = :running",
       UpdateExpression:
         "SET #status = :done, appliedAt = :appliedAt, stats = :stats REMOVE #err, failedAt",
@@ -165,7 +179,7 @@ export async function markMigrationFailed(
   await docClient.send(
     new UpdateCommand({
       TableName: tableName,
-      Key: { migrationId },
+      Key: migrationLedgerKey(migrationId),
       ConditionExpression: "#status = :running",
       UpdateExpression:
         "SET #status = :failed, failedAt = :failedAt, #err = :error",
@@ -237,13 +251,14 @@ export async function recoverMigrationLock(
 
   const recoveredBy = options.recoveredBy ?? "unknown";
   const unlockMode = options.mode === "mark-done" ? "mark-done" : options.mode;
+  const key = migrationLedgerKey(options.migrationId);
 
   try {
     if (options.mode === "mark-done") {
       await docClient.send(
         new UpdateCommand({
           TableName: tableName,
-          Key: { migrationId: options.migrationId },
+          Key: key,
           ConditionExpression: "#status = :running",
           UpdateExpression:
             "SET #status = :done, appliedAt = :appliedAt, recoveredAt = :recoveredAt, recoveredBy = :recoveredBy, recoveryMode = :recoveryMode REMOVE #err, failedAt",
@@ -268,7 +283,7 @@ export async function recoverMigrationLock(
     await docClient.send(
       new UpdateCommand({
         TableName: tableName,
-        Key: { migrationId: options.migrationId },
+        Key: key,
         ConditionExpression: "#status = :running",
         UpdateExpression:
           "SET #status = :failed, failedAt = :failedAt, #err = :error, recoveredAt = :recoveredAt, recoveredBy = :recoveredBy, recoveryMode = :recoveryMode",
