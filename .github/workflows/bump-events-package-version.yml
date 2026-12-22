@@ -8,6 +8,7 @@ on:
       - "packages/sams-provider-events/src/constants.ts"
       - "packages/sams-provider-events/src/schemas.ts"
       - "packages/sams-provider-events/src/types.ts"
+      - ".github/workflows/bump-events-package-version.yml"
 
 permissions:
   contents: write
@@ -30,6 +31,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
 
       - name: Skip if version already bumped above main
         id: check
@@ -59,7 +64,8 @@ jobs:
       - name: Bump patch version
         if: steps.check.outputs.state == 'needs_bump'
         run: |
-          npm version patch --no-git-tag-version
+          # Bun bumps package.json only; avoids npm workspace peer ERESOLVE.
+          bun pm version patch --no-git-tag-version
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json
