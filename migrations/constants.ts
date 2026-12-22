@@ -7,3 +7,9 @@ export const MIGRATION_ID_PATTERN =
 
 /** Default local/CI directory for migration dry-run and apply artifacts. */
 export const DEFAULT_MIGRATION_ARTIFACTS_DIR = "migration-artifacts";
+
+/** Attempts to persist `status: done` after a successful apply. */
+export const MARK_DONE_MAX_ATTEMPTS = 3;
+
+/** Base backoff between mark-done retries (attempt n waits n * this many ms). */
+export const MARK_DONE_RETRY_BASE_MS = 200;

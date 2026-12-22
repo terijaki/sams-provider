@@ -28,6 +28,7 @@ Use **Bun 1.5** (`packageManager: bun@1.5.0`) for install, lint, format, typeche
 - When a backfill or data migration is genuinely required, add `migrations/<YYYY-MM-DD>-<slug>.ts` with `defineMigration({ id, phase, risk, description, reason?, dryRun, apply })` instead of ad-hoc `[DO NOT MERGE]` scripts.
 - Register **expand** / backfill steps as `risk: "low"` (`pre-deploy` or `post-deploy` as appropriate) so deploy workflows auto-run them with ledger locking on the dedicated `migrations` DynamoDB table.
 - Register **destructive** or contract steps as `risk: "high"` with a non-empty `reason` (risk + rollback). They never auto-apply; run **Run DynamoDB migration** (`workflow_dispatch`) dry-run → owner approval → apply. PRs that touch `migrations/**` or the migration runner/workflow receive the `critical-path` label.
+- Deploy stays fail-closed if a ledger row is `running`. Recover with `bun migrations/cli.ts --mode unlock --id <id>` (apply did not finish) or `--mode mark-done --id <id>` (apply already succeeded), or the same modes on **Run DynamoDB migration**. Do not hand-edit the ledger table.
 
 ## Conventions
 

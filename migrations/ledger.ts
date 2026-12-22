@@ -24,6 +24,9 @@ export type MigrationLedgerItem = {
   gitSha?: string;
   stats?: MigrationStats;
   error?: string;
+  recoveredAt?: string;
+  recoveredBy?: string;
+  recoveryMode?: "unlock" | "reset-lock" | "mark-done";
 };
 
 export class MigrationLedgerConflictError extends Error {
@@ -175,4 +178,130 @@ export async function markMigrationFailed(
       },
     }),
   );
+}
+
+export type LedgerRecoveryMode = "unlock" | "reset-lock" | "mark-done";
+
+export type RecoverLedgerResult =
+  | {
+      outcome: "recovered";
+      previousStatus: "running";
+      nextStatus: "failed" | "done";
+    }
+  | {
+      outcome: "rejected";
+      reason: string;
+      existingStatus: MigrationLedgerStatus | "missing";
+    };
+
+function isConditionalCheckFailed(error: unknown): boolean {
+  return (
+    error instanceof ConditionalCheckFailedException ||
+    (error instanceof Error && error.name === "ConditionalCheckFailedException")
+  );
+}
+
+/**
+ * Operator recovery for a stuck `running` lock. Uses a conditional update so a
+ * `done` (or already-reset) row cannot be overwritten. Does not re-run apply.
+ */
+export async function recoverMigrationLock(
+  docClient: DynamoDBDocumentClient,
+  tableName: string,
+  options: {
+    migrationId: string;
+    mode: LedgerRecoveryMode;
+    recoveredAt: string;
+    recoveredBy?: string;
+  },
+): Promise<RecoverLedgerResult> {
+  const existing = await getLedgerItem(
+    docClient,
+    tableName,
+    options.migrationId,
+  );
+  if (!existing) {
+    return {
+      outcome: "rejected",
+      reason: `No ledger row for ${options.migrationId}`,
+      existingStatus: "missing",
+    };
+  }
+  if (existing.status !== "running") {
+    return {
+      outcome: "rejected",
+      reason: `Ledger row for ${options.migrationId} is ${existing.status}, not running`,
+      existingStatus: existing.status,
+    };
+  }
+
+  const recoveredBy = options.recoveredBy ?? "unknown";
+  const unlockMode = options.mode === "mark-done" ? "mark-done" : options.mode;
+
+  try {
+    if (options.mode === "mark-done") {
+      await docClient.send(
+        new UpdateCommand({
+          TableName: tableName,
+          Key: { migrationId: options.migrationId },
+          ConditionExpression: "#status = :running",
+          UpdateExpression:
+            "SET #status = :done, appliedAt = :appliedAt, recoveredAt = :recoveredAt, recoveredBy = :recoveredBy, recoveryMode = :recoveryMode REMOVE #err, failedAt",
+          ExpressionAttributeNames: { "#status": "status", "#err": "error" },
+          ExpressionAttributeValues: {
+            ":running": "running",
+            ":done": "done",
+            ":appliedAt": options.recoveredAt,
+            ":recoveredAt": options.recoveredAt,
+            ":recoveredBy": recoveredBy,
+            ":recoveryMode": unlockMode,
+          },
+        }),
+      );
+      return {
+        outcome: "recovered",
+        previousStatus: "running",
+        nextStatus: "done",
+      };
+    }
+
+    await docClient.send(
+      new UpdateCommand({
+        TableName: tableName,
+        Key: { migrationId: options.migrationId },
+        ConditionExpression: "#status = :running",
+        UpdateExpression:
+          "SET #status = :failed, failedAt = :failedAt, #err = :error, recoveredAt = :recoveredAt, recoveredBy = :recoveredBy, recoveryMode = :recoveryMode",
+        ExpressionAttributeNames: { "#status": "status", "#err": "error" },
+        ExpressionAttributeValues: {
+          ":running": "running",
+          ":failed": "failed",
+          ":failedAt": options.recoveredAt,
+          ":error": `operator ${options.mode}: lock reset for retry`,
+          ":recoveredAt": options.recoveredAt,
+          ":recoveredBy": recoveredBy,
+          ":recoveryMode": unlockMode,
+        },
+      }),
+    );
+    return {
+      outcome: "recovered",
+      previousStatus: "running",
+      nextStatus: "failed",
+    };
+  } catch (error) {
+    if (isConditionalCheckFailed(error)) {
+      const after = await getLedgerItem(
+        docClient,
+        tableName,
+        options.migrationId,
+      );
+      return {
+        outcome: "rejected",
+        reason: `Ledger row for ${options.migrationId} is no longer running (now ${after?.status ?? "missing"})`,
+        existingStatus: after?.status ?? "missing",
+      };
+    }
+    throw error;
+  }
 }

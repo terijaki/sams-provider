@@ -2,7 +2,11 @@ import type { DynamoDBClient as DynamoDBClientType } from "@aws-sdk/client-dynam
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { mkdir } from "node:fs/promises";
 import { docClient as defaultDocClient, dynamoDBClient } from "@lib/db/client";
-import { DEFAULT_MIGRATION_ARTIFACTS_DIR } from "./constants";
+import {
+  DEFAULT_MIGRATION_ARTIFACTS_DIR,
+  MARK_DONE_MAX_ATTEMPTS,
+  MARK_DONE_RETRY_BASE_MS,
+} from "./constants";
 import { loadAllMigrations } from "./discover";
 import type {
   DefinedMigration,
@@ -15,6 +19,8 @@ import {
   markMigrationDone,
   markMigrationFailed,
   MigrationLedgerConflictError,
+  recoverMigrationLock,
+  type LedgerRecoveryMode,
 } from "./ledger";
 import type { MigrationRunnerEnvironment } from "./resolve-runner-environment";
 import {
@@ -53,12 +59,27 @@ export type RunSingleMigrationOptions = {
   logger?: MigrationRunnerLogger;
   artifactsDir?: string;
   gitSha?: string;
+  /** Test override for mark-done retry backoff. */
+  finalizeSleep?: (ms: number) => Promise<void>;
+  finalizeMaxAttempts?: number;
 };
 
 export type RunSingleMigrationResult = {
   row: MigrationResultRow;
   exitCode: number;
 };
+
+export function formatBlockedRunningMessage(migrationId: string): string {
+  return [
+    `Migration ${migrationId} is already running (ledger lock). Refuse to run twice.`,
+    "Automated deploy stays fail-closed on a running lock (apply state is unknown).",
+    "Operator recovery (does not hand-edit DynamoDB):",
+    `  bun migrations/cli.ts --mode unlock --id ${migrationId} --environment <dev|prod>`,
+    `  bun migrations/cli.ts --mode mark-done --id ${migrationId} --environment <dev|prod>`,
+    'Or run GitHub Actions workflow "Run DynamoDB migration" with mode unlock (retry apply) or mark-done (apply already succeeded) and the same migration_id.',
+    "Use unlock/reset-lock only if apply did not complete; use mark-done if apply already succeeded but ledger finalization failed.",
+  ].join("\n");
+}
 
 function createMigrationContext(
   options: Omit<RunSingleMigrationOptions, "migration" | "mode">,
@@ -149,7 +170,7 @@ export async function runSingleMigration(
   }
 
   if (lock.outcome === "blocked-running") {
-    const message = `Migration ${migration.id} is already running (ledger lock). Refuse to run twice.`;
+    const message = formatBlockedRunningMessage(migration.id);
     logger.error(message);
     return {
       exitCode: 1,
@@ -159,34 +180,14 @@ export async function runSingleMigration(
         risk: migration.risk,
         mode: "apply",
         status: "blocked-running",
-        statsSummary: "—",
+        statsSummary: formatBlockedRunningMessage(migration.id),
       },
     };
   }
 
+  let applyResult;
   try {
-    const result = await migration.apply(createMigrationContext(options));
-    const appliedAt = new Date().toISOString();
-    await markMigrationDone(
-      options.docClient,
-      options.migrationsTableName,
-      migration.id,
-      {
-        appliedAt,
-        stats: result.stats,
-      },
-    );
-    return {
-      exitCode: 0,
-      row: {
-        migrationId: migration.id,
-        phase: migration.phase,
-        risk: migration.risk,
-        mode: "apply",
-        status: "done",
-        statsSummary: formatStatsSummary(result.stats),
-      },
-    };
+    applyResult = await migration.apply(createMigrationContext(options));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     try {
@@ -218,6 +219,214 @@ export async function runSingleMigration(
       },
     };
   }
+
+  const appliedAt = new Date().toISOString();
+  try {
+    await markMigrationDoneWithRetry(options, migration.id, {
+      appliedAt,
+      stats: applyResult.stats,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const operatorMessage = [
+      `Migration ${migration.id} apply succeeded but ledger finalization failed.`,
+      "The lock remains running so the migration cannot be silently re-applied.",
+      formatBlockedRunningMessage(migration.id),
+      `Finalization error: ${message}`,
+    ].join("\n");
+    logger.error(operatorMessage);
+    return {
+      exitCode: 1,
+      row: {
+        migrationId: migration.id,
+        phase: migration.phase,
+        risk: migration.risk,
+        mode: "apply",
+        status: "finalize-failed",
+        statsSummary: operatorMessage,
+      },
+    };
+  }
+
+  return {
+    exitCode: 0,
+    row: {
+      migrationId: migration.id,
+      phase: migration.phase,
+      risk: migration.risk,
+      mode: "apply",
+      status: "done",
+      statsSummary: formatStatsSummary(applyResult.stats),
+    },
+  };
+}
+
+async function defaultSleep(ms: number): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function markMigrationDoneWithRetry(
+  options: RunSingleMigrationOptions,
+  migrationId: string,
+  done: { appliedAt: string; stats: Record<string, unknown> },
+): Promise<void> {
+  const maxAttempts = options.finalizeMaxAttempts ?? MARK_DONE_MAX_ATTEMPTS;
+  const sleep = options.finalizeSleep ?? defaultSleep;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await markMigrationDone(
+        options.docClient,
+        options.migrationsTableName,
+        migrationId,
+        done,
+      );
+      return;
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxAttempts) {
+        await sleep(attempt * MARK_DONE_RETRY_BASE_MS);
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+export type RecoverMigrationLockOptions = {
+  migrationId: string;
+  mode: LedgerRecoveryMode;
+  env: MigrationRunnerEnvironment;
+  docClient: DynamoDBDocumentClient;
+  dynamoClient: DynamoDBClientType;
+  logger?: MigrationRunnerLogger;
+  artifactsDir?: string;
+  recoveredBy?: string;
+};
+
+export async function runLedgerRecovery(
+  options: RecoverMigrationLockOptions,
+): Promise<RunMigrationsResult> {
+  const logger = options.logger ?? defaultLogger;
+  const artifactsDir = options.artifactsDir;
+  await ensureMigrationArtifactsDir(artifactsDir);
+  const migrationsTableName = resolveMigrationsTableName(options.env);
+
+  const tableExists = await dynamoTableExists(
+    options.dynamoClient,
+    migrationsTableName,
+  );
+  if (!tableExists) {
+    const reason = `Migrations ledger table ${migrationsTableName} does not exist`;
+    logger.error(reason);
+    const markdown = buildMigrationSummaryMarkdown({
+      title: `DynamoDB migration lock recovery (${options.mode})`,
+      environmentSlug: options.env.slug,
+      rows: [],
+      notes: [reason],
+    });
+    finalizeRun({
+      markdown,
+      artifactsDir,
+      artifact: {
+        title: `DynamoDB migration lock recovery (${options.mode})`,
+        environmentSlug: options.env.slug,
+        mode: options.mode,
+        generatedAt: new Date().toISOString(),
+        exitCode: 1,
+        rows: [],
+        notes: [reason],
+      },
+    });
+    return { exitCode: 1, rows: [], markdown };
+  }
+
+  const recoveredAt = new Date().toISOString();
+  const result = await recoverMigrationLock(
+    options.docClient,
+    migrationsTableName,
+    {
+      migrationId: options.migrationId,
+      mode: options.mode,
+      recoveredAt,
+      recoveredBy:
+        options.recoveredBy ?? process.env.GITHUB_ACTOR ?? process.env.USER,
+    },
+  );
+
+  if (result.outcome === "rejected") {
+    logger.error(result.reason);
+    const markdown = buildMigrationSummaryMarkdown({
+      title: `DynamoDB migration lock recovery (${options.mode})`,
+      environmentSlug: options.env.slug,
+      rows: [
+        {
+          migrationId: options.migrationId,
+          phase: "—",
+          risk: "low",
+          mode: "skipped",
+          status: `rejected-${result.existingStatus}`,
+          statsSummary: result.reason,
+        },
+      ],
+      notes: [result.reason],
+    });
+    finalizeRun({
+      markdown,
+      artifactsDir,
+      artifact: {
+        title: `DynamoDB migration lock recovery (${options.mode})`,
+        environmentSlug: options.env.slug,
+        mode: options.mode,
+        generatedAt: recoveredAt,
+        exitCode: 1,
+        rows: [
+          {
+            migrationId: options.migrationId,
+            phase: "—",
+            risk: "low",
+            mode: "skipped",
+            status: `rejected-${result.existingStatus}`,
+            statsSummary: result.reason,
+          },
+        ],
+        notes: [result.reason],
+      },
+    });
+    return { exitCode: 1, rows: [], markdown };
+  }
+
+  const note = `Recovered ${options.migrationId} from running → ${result.nextStatus} via ${options.mode}`;
+  logger.info(note);
+  const row: MigrationResultRow = {
+    migrationId: options.migrationId,
+    phase: "—",
+    risk: "low",
+    mode: "skipped",
+    status: `recovered-${result.nextStatus}`,
+    statsSummary: note,
+  };
+  const markdown = buildMigrationSummaryMarkdown({
+    title: `DynamoDB migration lock recovery (${options.mode})`,
+    environmentSlug: options.env.slug,
+    rows: [row],
+    notes: [note],
+  });
+  finalizeRun({
+    markdown,
+    artifactsDir,
+    artifact: {
+      title: `DynamoDB migration lock recovery (${options.mode})`,
+      environmentSlug: options.env.slug,
+      mode: options.mode,
+      generatedAt: recoveredAt,
+      exitCode: 0,
+      rows: [row],
+      notes: [note],
+    },
+  });
+  return { exitCode: 0, rows: [row], markdown };
 }
 
 export type RunMigrationsOptions = {

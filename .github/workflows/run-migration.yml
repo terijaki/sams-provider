@@ -4,13 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: dry-run or apply
+        description: dry-run, apply, or stuck-lock recovery (unlock / mark-done)
         required: true
         default: dry-run
         type: choice
         options:
           - dry-run
           - apply
+          - unlock
+          - reset-lock
+          - mark-done
       environment:
         description: Target CDK environment (dev branch stack or prod)
         required: true
@@ -87,12 +90,19 @@ jobs:
 
       - name: Run migration
         run: |
-          bun migrations/cli.ts \
-            --phase "${{ inputs.phase }}" \
-            --mode "${{ inputs.mode }}" \
-            --risk high \
-            --id "${{ inputs.migration_id }}" \
-            --environment "${{ inputs.environment }}"
+          if [ "${{ inputs.mode }}" = "unlock" ] || [ "${{ inputs.mode }}" = "reset-lock" ] || [ "${{ inputs.mode }}" = "mark-done" ]; then
+            bun migrations/cli.ts \
+              --mode "${{ inputs.mode }}" \
+              --id "${{ inputs.migration_id }}" \
+              --environment "${{ inputs.environment }}"
+          else
+            bun migrations/cli.ts \
+              --phase "${{ inputs.phase }}" \
+              --mode "${{ inputs.mode }}" \
+              --risk high \
+              --id "${{ inputs.migration_id }}" \
+              --environment "${{ inputs.environment }}"
+          fi
 
       - name: Upload migration artifacts
         if: always()

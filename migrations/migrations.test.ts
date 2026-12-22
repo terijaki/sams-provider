@@ -28,6 +28,7 @@ import {
   getLedgerItem,
   markMigrationDone,
   markMigrationFailed,
+  recoverMigrationLock,
 } from "./ledger";
 import { evaluatePreDeployLedgerReadiness } from "./table-readiness";
 import * as tableReadiness from "./table-readiness";
@@ -36,7 +37,12 @@ import {
   buildMigrationSummaryMarkdown,
   formatStatsSummary,
 } from "./summary";
-import { runMigrations, runSingleMigration } from "./runner";
+import {
+  formatBlockedRunningMessage,
+  runLedgerRecovery,
+  runMigrations,
+  runSingleMigration,
+} from "./runner";
 import type { MigrationRunnerEnvironment } from "./resolve-runner-environment";
 
 function testEnv(
@@ -427,6 +433,76 @@ describe("runSingleMigration", () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.row.status).toBe("blocked-running");
+    expect(result.row.statsSummary).toContain(
+      formatBlockedRunningMessage("2026-01-01-concurrent"),
+    );
+    expect(result.row.statsSummary).toContain("--mode unlock");
+    expect(result.row.statsSummary).toContain("--mode mark-done");
+  });
+
+  it("does not mark failed when apply succeeds but markMigrationDone fails", async () => {
+    const apply = mock(async () => ({ stats: { updated: 1 } }));
+    const migration = defineMigration({
+      id: "2026-01-01-finalize",
+      phase: "post-deploy",
+      risk: "low",
+      description: "finalize fail",
+      dryRun: async () => ({ stats: {} }),
+      apply,
+    });
+
+    const store: Record<string, Record<string, unknown>> = {};
+    let failedUpdates = 0;
+    let doneAttempts = 0;
+
+    const docClient = {
+      send: mock(async (command: GetCommand | PutCommand | UpdateCommand) => {
+        if (command instanceof GetCommand) {
+          const key = command.input.Key?.migrationId as string;
+          return { Item: store[key] };
+        }
+        if (command instanceof PutCommand) {
+          const item = command.input.Item as Record<string, unknown>;
+          store[item.migrationId as string] = { ...item };
+          return {};
+        }
+        if (command instanceof UpdateCommand) {
+          const values = command.input.ExpressionAttributeValues ?? {};
+          if (values[":done"]) {
+            doneAttempts += 1;
+            throw new Error("ledger write failed");
+          }
+          if (values[":failed"]) {
+            failedUpdates += 1;
+            const migrationId = command.input.Key?.migrationId as string;
+            store[migrationId] = {
+              ...store[migrationId],
+              status: "failed",
+            };
+          }
+          return {};
+        }
+        throw new Error("unexpected command");
+      }),
+    };
+
+    const result = await runSingleMigration({
+      migration,
+      mode: "apply",
+      env: testEnv(),
+      docClient: docClient as never,
+      dynamoClient: {} as never,
+      migrationsTableName: "ledger",
+      finalizeSleep: async () => {},
+      finalizeMaxAttempts: 3,
+    });
+
+    expect(apply).toHaveBeenCalled();
+    expect(doneAttempts).toBe(3);
+    expect(failedUpdates).toBe(0);
+    expect(store["2026-01-01-finalize"]?.status).toBe("running");
+    expect(result.exitCode).toBe(1);
+    expect(result.row.status).toBe("finalize-failed");
   });
 });
 
@@ -576,6 +652,161 @@ describe("runMigrations", () => {
       tableSpy.mockRestore();
       domainSpy.mockRestore();
       ephemeralSpy.mockRestore();
+    }
+  });
+});
+
+describe("operator lock recovery", () => {
+  const tableName = "test-migrations";
+
+  function createRecoveryDocClient(
+    store: Record<string, Record<string, unknown>>,
+  ) {
+    return {
+      send: mock(async (command: GetCommand | PutCommand | UpdateCommand) => {
+        if (command instanceof GetCommand) {
+          const key = command.input.Key?.migrationId as string;
+          return { Item: store[key] };
+        }
+        if (command instanceof UpdateCommand) {
+          const migrationId = command.input.Key?.migrationId as string;
+          const existing = store[migrationId];
+          const values = command.input.ExpressionAttributeValues ?? {};
+          if (!existing || existing.status !== "running") {
+            throw new ConditionalCheckFailedException({
+              message: "conditional",
+              $metadata: {},
+            });
+          }
+          if (values[":done"]) {
+            store[migrationId] = {
+              ...existing,
+              status: "done",
+              appliedAt: values[":appliedAt"],
+              recoveredAt: values[":recoveredAt"],
+              recoveredBy: values[":recoveredBy"],
+              recoveryMode: values[":recoveryMode"],
+            };
+            return {};
+          }
+          if (values[":failed"]) {
+            store[migrationId] = {
+              ...existing,
+              status: "failed",
+              failedAt: values[":failedAt"],
+              error: values[":error"],
+              recoveredAt: values[":recoveredAt"],
+              recoveredBy: values[":recoveredBy"],
+              recoveryMode: values[":recoveryMode"],
+            };
+            return {};
+          }
+        }
+        throw new Error("unexpected command");
+      }),
+    };
+  }
+
+  it("unlocks a running row and rejects a done row", async () => {
+    const store: Record<string, Record<string, unknown>> = {
+      "2026-01-01-stuck": {
+        migrationId: "2026-01-01-stuck",
+        status: "running",
+      },
+      "2026-01-01-done": {
+        migrationId: "2026-01-01-done",
+        status: "done",
+      },
+    };
+    const docClient = createRecoveryDocClient(store);
+
+    const unlocked = await recoverMigrationLock(docClient as never, tableName, {
+      migrationId: "2026-01-01-stuck",
+      mode: "unlock",
+      recoveredAt: "t-recover",
+      recoveredBy: "operator",
+    });
+    expect(unlocked).toEqual({
+      outcome: "recovered",
+      previousStatus: "running",
+      nextStatus: "failed",
+    });
+    expect(store["2026-01-01-stuck"]?.status).toBe("failed");
+    expect(store["2026-01-01-stuck"]?.recoveryMode).toBe("unlock");
+
+    const rejected = await recoverMigrationLock(docClient as never, tableName, {
+      migrationId: "2026-01-01-done",
+      mode: "unlock",
+      recoveredAt: "t-recover",
+      recoveredBy: "operator",
+    });
+    expect(rejected.outcome).toBe("rejected");
+    expect(store["2026-01-01-done"]?.status).toBe("done");
+  });
+
+  it("marks a running row done and rejects mark-done on a done row", async () => {
+    const store: Record<string, Record<string, unknown>> = {
+      "2026-01-01-applied": {
+        migrationId: "2026-01-01-applied",
+        status: "running",
+      },
+      "2026-01-01-done": {
+        migrationId: "2026-01-01-done",
+        status: "done",
+      },
+    };
+    const docClient = createRecoveryDocClient(store);
+
+    const marked = await recoverMigrationLock(docClient as never, tableName, {
+      migrationId: "2026-01-01-applied",
+      mode: "mark-done",
+      recoveredAt: "t-done",
+      recoveredBy: "operator",
+    });
+    expect(marked).toEqual({
+      outcome: "recovered",
+      previousStatus: "running",
+      nextStatus: "done",
+    });
+    expect(store["2026-01-01-applied"]?.status).toBe("done");
+
+    const rejected = await recoverMigrationLock(docClient as never, tableName, {
+      migrationId: "2026-01-01-done",
+      mode: "mark-done",
+      recoveredAt: "t-done",
+      recoveredBy: "operator",
+    });
+    expect(rejected.outcome).toBe("rejected");
+    expect(store["2026-01-01-done"]?.status).toBe("done");
+  });
+
+  it("writes recovery summary for unlock via runLedgerRecovery", async () => {
+    const store: Record<string, Record<string, unknown>> = {
+      "2026-01-01-stuck": {
+        migrationId: "2026-01-01-stuck",
+        status: "running",
+      },
+    };
+    const docClient = createRecoveryDocClient(store);
+    const tableSpy = spyOn(
+      tableReadiness,
+      "dynamoTableExists",
+    ).mockResolvedValue(true);
+    try {
+      const result = await runLedgerRecovery({
+        migrationId: "2026-01-01-stuck",
+        mode: "unlock",
+        env: testEnv(),
+        docClient: docClient as never,
+        dynamoClient: {} as never,
+        artifactsDir: undefined,
+        recoveredBy: "operator",
+      });
+      expect(result.exitCode).toBe(0);
+      expect(result.markdown).toContain("running → failed");
+      expect(store["2026-01-01-stuck"]?.status).toBe("failed");
+    } finally {
+      tableSpy.mockRestore();
     }
   });
 });
