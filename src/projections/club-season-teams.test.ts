@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { buildClubSeasonTeamsProjection } from "./club-season-teams";
 
 describe("club-season-teams projection", () => {
@@ -54,6 +54,8 @@ describe("club-season-teams projection", () => {
         competitionUuid: "competition-1",
       },
     ]);
-    expect(projection.club.logoUrl).toBe("https://cdn.example/sams-logos/club-1.png");
+    expect(projection.club.logoUrl).toBe(
+      "https://cdn.example/sams-logos/club-1.png",
+    );
   });
 });

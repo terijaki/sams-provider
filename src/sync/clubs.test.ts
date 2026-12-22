@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { SAMS_ENTITY_TTL_DAYS } from "../config/constants";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import {
@@ -11,7 +11,11 @@ import {
 import type { SamsClubInput } from "@lib/db/schemas";
 
 function page<T>(content: T[], last = true) {
-  return { data: { content, last }, error: undefined, response: { status: 200 } };
+  return {
+    data: { content, last },
+    error: undefined,
+    response: { status: 200 },
+  };
 }
 
 describe("syncAssociationClubs", () => {
@@ -32,7 +36,9 @@ describe("syncAssociationClubs", () => {
         ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
       },
     ];
-    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const upserted: Parameters<
+      AssociationClubsSyncRepos["clubs"]["upsertMany"]
+    >[0] = [];
     const repos: AssociationClubsSyncRepos = {
       clubs: {
         listAll: async () => stored,
@@ -79,11 +85,15 @@ describe("syncAssociationClubs", () => {
     expect(uploaded).toEqual([]);
     expect(upserted[0]?.ttl).toBe(unixTtlFromNow(SAMS_ENTITY_TTL_DAYS));
     expect(upserted[0]?.logoS3Key).toBe("sams-logos/club-1.png");
-    expect(result.events.some((event) => event.type === "sams.club.updated")).toBe(false);
+    expect(
+      result.events.some((event) => event.type === "sams.club.updated"),
+    ).toBe(false);
   });
 
   it("indexes new clubs without emitting clubUpdated for non-registered clubs", async () => {
-    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const upserted: Parameters<
+      AssociationClubsSyncRepos["clubs"]["upsertMany"]
+    >[0] = [];
     const repos: AssociationClubsSyncRepos = {
       clubs: {
         listAll: async () => [],
@@ -149,7 +159,9 @@ describe("syncAssociationClubs", () => {
         ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
       },
     ];
-    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const upserted: Parameters<
+      AssociationClubsSyncRepos["clubs"]["upsertMany"]
+    >[0] = [];
     const repos: AssociationClubsSyncRepos = {
       clubs: {
         listAll: async () => stored,
@@ -167,7 +179,10 @@ describe("syncAssociationClubs", () => {
       getSportsclub: async () => {
         detailFetches += 1;
         return {
-          data: { uuid: "club-3", logoImageLink: "https://sams.example/detail.png" },
+          data: {
+            uuid: "club-3",
+            logoImageLink: "https://sams.example/detail.png",
+          },
           error: undefined,
         };
       },
@@ -204,7 +219,9 @@ describe("syncAssociationClubs", () => {
     expect(upserted[0]?.logoS3Key).toBe("sams-logos/club-3.png");
     expect(upserted[0]?.logoDetailCheckedAt).toBeUndefined();
     expect(result.logoChangedClubUuids).toEqual(["club-3"]);
-    expect(result.events.some((event) => event.type === "sams.club.updated")).toBe(true);
+    expect(
+      result.events.some((event) => event.type === "sams.club.updated"),
+    ).toBe(true);
   });
 
   it("does not re-upload when an unchanged club already has logoS3Key but the list returns a URL", async () => {
@@ -224,7 +241,9 @@ describe("syncAssociationClubs", () => {
         ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
       },
     ];
-    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const upserted: Parameters<
+      AssociationClubsSyncRepos["clubs"]["upsertMany"]
+    >[0] = [];
     const repos: AssociationClubsSyncRepos = {
       clubs: {
         listAll: async () => stored,
@@ -291,7 +310,9 @@ describe("syncAssociationClubs", () => {
         ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
       },
     ];
-    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const upserted: Parameters<
+      AssociationClubsSyncRepos["clubs"]["upsertMany"]
+    >[0] = [];
     const repos: AssociationClubsSyncRepos = {
       clubs: {
         listAll: async () => stored,
@@ -348,7 +369,9 @@ describe("syncAssociationClubs", () => {
         ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
       },
     ];
-    const upserted: Parameters<AssociationClubsSyncRepos["clubs"]["upsertMany"]>[0] = [];
+    const upserted: Parameters<
+      AssociationClubsSyncRepos["clubs"]["upsertMany"]
+    >[0] = [];
     const repos: AssociationClubsSyncRepos = {
       clubs: {
         listAll: async () => stored,
@@ -422,7 +445,10 @@ describe("syncAssociationClubs", () => {
     const sams: AssociationClubsSyncSams = {
       getSportsclub: async () => {
         detailFetches += 1;
-        return { data: { uuid: "club-4", logoImageLink: null }, error: undefined };
+        return {
+          data: { uuid: "club-4", logoImageLink: null },
+          error: undefined,
+        };
       },
       getAllSportsclubs: async () =>
         page([

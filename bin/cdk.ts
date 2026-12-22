@@ -90,23 +90,33 @@ if (isShared) {
 
   if (deployMonitoring) {
     if (alertEmail) {
-      const monitoringStack = new MonitoringStack(app, stackName("MonitoringStack"), {
-        ...commonStackProps,
-        description: `Monitoring (${envLabel})`,
-        alertEmail,
-        syncLambdaTargets: [
-          {
-            id: "ClubsSyncCoordinator",
-            functionName: buildLambdaFunctionName("clubs-sync-coordinator"),
-          },
-          {
-            id: "ClubsSyncWorker",
-            functionName: buildLambdaFunctionName("clubs-sync-worker"),
-          },
-          { id: "TeamsSync", functionName: buildLambdaFunctionName("teams-sync") },
-          { id: "MatchRefresh", functionName: buildLambdaFunctionName("match-refresh") },
-        ],
-      });
+      const monitoringStack = new MonitoringStack(
+        app,
+        stackName("MonitoringStack"),
+        {
+          ...commonStackProps,
+          description: `Monitoring (${envLabel})`,
+          alertEmail,
+          syncLambdaTargets: [
+            {
+              id: "ClubsSyncCoordinator",
+              functionName: buildLambdaFunctionName("clubs-sync-coordinator"),
+            },
+            {
+              id: "ClubsSyncWorker",
+              functionName: buildLambdaFunctionName("clubs-sync-worker"),
+            },
+            {
+              id: "TeamsSync",
+              functionName: buildLambdaFunctionName("teams-sync"),
+            },
+            {
+              id: "MatchRefresh",
+              functionName: buildLambdaFunctionName("match-refresh"),
+            },
+          ],
+        },
+      );
       // Drop legacy SyncStack exports (e.g. ClubsSync) before SyncStack updates.
       syncStack.addDependency(monitoringStack);
     } else if (isProd) {

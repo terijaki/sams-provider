@@ -1,6 +1,6 @@
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, it } from "vite-plus/test";
+import { describe, it } from "vitest";
 import { BudgetStack } from "./budget";
 
 describe("BudgetStack", () => {
@@ -20,7 +20,10 @@ describe("BudgetStack", () => {
       NotificationsWithSubscribers: Match.arrayWith([
         Match.objectLike({
           Subscribers: Match.arrayWith([
-            Match.objectLike({ SubscriptionType: "EMAIL", Address: "ops@example.com" }),
+            Match.objectLike({
+              SubscriptionType: "EMAIL",
+              Address: "ops@example.com",
+            }),
           ]),
         }),
       ]),

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { getCdkNaming, sharedAccountStackName } from "./cdk-naming";
 
 describe("cdk naming", () => {
@@ -14,7 +14,11 @@ describe("cdk naming", () => {
   });
 
   it("names shared account stacks without a branch suffix", () => {
-    expect(sharedAccountStackName(true, "BudgetStack")).toBe("BudgetStack-Prod");
-    expect(sharedAccountStackName(false, "GitHubOidcStack")).toBe("GitHubOidcStack-Dev");
+    expect(sharedAccountStackName(true, "BudgetStack")).toBe(
+      "BudgetStack-Prod",
+    );
+    expect(sharedAccountStackName(false, "GitHubOidcStack")).toBe(
+      "GitHubOidcStack-Dev",
+    );
   });
 });

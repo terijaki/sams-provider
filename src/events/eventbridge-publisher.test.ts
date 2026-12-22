@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vitest";
 import { SamsEventType } from "sams-provider-events";
 import { contractPayloadFixtures } from "../../packages/sams-provider-events/src/contract-fixtures";
 import { EventBridgePublisher } from "./eventbridge-publisher";
@@ -46,7 +46,10 @@ describe("EventBridgePublisher", () => {
     await publisher.publish([event]);
 
     const command = send.mock.calls[0]?.[0];
-    const detail = JSON.parse(command.input.Entries[0].Detail) as Record<string, unknown>;
+    const detail = JSON.parse(command.input.Entries[0].Detail) as Record<
+      string,
+      unknown
+    >;
     expect(detail.clubUuids).toBeUndefined();
   });
 });

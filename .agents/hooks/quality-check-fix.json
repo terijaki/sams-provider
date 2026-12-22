@@ -3,7 +3,7 @@
     "PostToolUse": [
       {
         "type": "command",
-        "command": "vp check --fix",
+        "command": "bun lint --fix && bun fmt",
         "timeout": 1800
       }
     ]

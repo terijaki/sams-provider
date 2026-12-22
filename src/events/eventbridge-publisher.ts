@@ -1,5 +1,12 @@
-import { PutEventsCommand, EventBridgeClient } from "@aws-sdk/client-eventbridge";
-import { asPublishBatchItem, type DomainEventPublisher, type PublishBatchItem } from "./publisher";
+import {
+  PutEventsCommand,
+  EventBridgeClient,
+} from "@aws-sdk/client-eventbridge";
+import {
+  asPublishBatchItem,
+  type DomainEventPublisher,
+  type PublishBatchItem,
+} from "./publisher";
 import { eventBridgeDetail } from "./eventbridge-detail";
 import { EVENT_SOURCE, type SamsEvent } from "./schemas";
 
@@ -30,7 +37,9 @@ export class EventBridgePublisher implements DomainEventPublisher {
         }),
       );
       if ((result.FailedEntryCount ?? 0) > 0) {
-        throw new Error(`EventBridge PutEvents failed for ${result.FailedEntryCount} entries`);
+        throw new Error(
+          `EventBridge PutEvents failed for ${result.FailedEntryCount} entries`,
+        );
       }
     }
   }

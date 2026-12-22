@@ -42,7 +42,9 @@ export class SamsClubsRepository {
 
   async getById(sportsclubUuid: string): Promise<SamsClubInput | null> {
     const { Item } = await this.entityRepository().get({ sportsclubUuid });
-    return Item ? parseWithSchema(samsClubSchema, Item, "Failed to parse SAMS club") : null;
+    return Item
+      ? parseWithSchema(samsClubSchema, Item, "Failed to parse SAMS club")
+      : null;
   }
 
   async getByNameSlug(nameSlug: string): Promise<SamsClubInput | null> {

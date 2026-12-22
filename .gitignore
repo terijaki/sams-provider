@@ -23,7 +23,7 @@ cdk.out
 cdk-outputs.json
 cdk.context.json
 
-# vite
+# build outputs
 dist
 
 # logs

@@ -457,4 +457,5 @@ export type SamsEventPayloadByType = {
 };
 
 /** Extract the payload type for a given event type string. */
-export type SamsEventPayload<TType extends SamsEventTypeName> = SamsEventPayloadByType[TType];
+export type SamsEventPayload<TType extends SamsEventTypeName> =
+  SamsEventPayloadByType[TType];

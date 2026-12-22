@@ -1,6 +1,6 @@
-import { defineConfig } from "vite-plus";
+import { defineConfig } from "vitest/config";
 
-/** Vitest config for @tanstack/oracles only. Kept apart from `vp test`. */
+/** Vitest config for @tanstack/oracles only. Kept apart from unit tests. */
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,

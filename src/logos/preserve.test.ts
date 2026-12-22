@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vite-plus/test";
-import { publicLogoUrl, resolveClubLogo, sniffImageContentType } from "./preserve";
+import { describe, expect, it } from "vitest";
+import {
+  publicLogoUrl,
+  resolveClubLogo,
+  sniffImageContentType,
+} from "./preserve";
 
 describe("logo preservation", () => {
   it("keeps the stored logo when the paginated API returns null", () => {
@@ -28,7 +32,10 @@ describe("logo preservation", () => {
   it("re-uploads when SAMS returns a fresh URL", () => {
     const resolved = resolveClubLogo({
       incomingLogoUrl: "https://sams.example/new.png",
-      existing: { logoImageLink: "https://sams.example/old.png", logoS3Key: "sams-logos/club.png" },
+      existing: {
+        logoImageLink: "https://sams.example/old.png",
+        logoS3Key: "sams-logos/club.png",
+      },
     });
     expect(resolved.shouldUpload).toBe(true);
     expect(resolved.logoImageLink).toBe("https://sams.example/new.png");

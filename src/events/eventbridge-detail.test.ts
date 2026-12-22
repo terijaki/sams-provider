@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { eventBridgeDetail } from "./eventbridge-detail";
 import { createEventEnvelope } from "./envelope";
 import { SamsEventType } from "./schemas";
@@ -11,7 +11,9 @@ describe("eventBridgeDetail", () => {
       payload: contractPayloadFixtures[SamsEventType.clubUpdated],
       sourceSyncId: "sync-1",
     });
-    const detail = JSON.parse(eventBridgeDetail(event)) as { clubUuids?: string[] };
+    const detail = JSON.parse(eventBridgeDetail(event)) as {
+      clubUuids?: string[];
+    };
     expect(detail.clubUuids).toEqual(["club-1"]);
   });
 
@@ -27,7 +29,10 @@ describe("eventBridgeDetail", () => {
       },
       sourceSyncId: "sync-1",
     });
-    const detail = JSON.parse(eventBridgeDetail(event)) as Record<string, unknown>;
+    const detail = JSON.parse(eventBridgeDetail(event)) as Record<
+      string,
+      unknown
+    >;
     expect(detail.clubUuids).toBeUndefined();
   });
 
@@ -37,11 +42,15 @@ describe("eventBridgeDetail", () => {
       type: SamsEventType.leagueRankingUpdated,
       payload: {
         ...fixture,
-        entries: fixture.entries.map(({ sportsclubUuid: _ignored, ...entry }) => entry),
+        entries: fixture.entries.map(
+          ({ sportsclubUuid: _ignored, ...entry }) => entry,
+        ),
       },
       sourceSyncId: "sync-1",
     });
-    const detail = JSON.parse(eventBridgeDetail(event, ["club-1"])) as { clubUuids?: string[] };
+    const detail = JSON.parse(eventBridgeDetail(event, ["club-1"])) as {
+      clubUuids?: string[];
+    };
     expect(detail.clubUuids).toEqual(["club-1"]);
   });
 });

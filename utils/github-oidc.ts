@@ -13,19 +13,29 @@ export const GITHUB = {
   bootstrapQualifier: "hnb659fds",
 } as const;
 
-export type GitHubEnvironmentName = (typeof GITHUB.environments)[keyof typeof GITHUB.environments];
+export type GitHubEnvironmentName =
+  (typeof GITHUB.environments)[keyof typeof GITHUB.environments];
 
-export function parseGitHubEnvironment(value: string | undefined): GitHubEnvironmentName {
-  return value === GITHUB.environments.prod ? GITHUB.environments.prod : GITHUB.environments.dev;
+export function parseGitHubEnvironment(
+  value: string | undefined,
+): GitHubEnvironmentName {
+  return value === GITHUB.environments.prod
+    ? GITHUB.environments.prod
+    : GITHUB.environments.dev;
 }
 
-const [GITHUB_OWNER, GITHUB_REPO] = GITHUB.repository.split("/") as [string, string];
+const [GITHUB_OWNER, GITHUB_REPO] = GITHUB.repository.split("/") as [
+  string,
+  string,
+];
 
 /**
  * Legacy GitHub OIDC `sub` claim when a workflow job sets `environment:`.
  * https://docs.github.com/en/actions/reference/security/oidc
  */
-export function githubActionsOidcSubject(githubEnvironment: GitHubEnvironmentName): string {
+export function githubActionsOidcSubject(
+  githubEnvironment: GitHubEnvironmentName,
+): string {
   return `repo:${GITHUB.repository}:environment:${githubEnvironment}`;
 }
 
@@ -46,7 +56,10 @@ export function githubActionsOidcTrustSubjects(
 }
 
 /** CDK bootstrap roles that GitHub Actions should assume during deploy (not direct credentials). */
-export function cdkBootstrapRoleArns(account: string, region: string): string[] {
+export function cdkBootstrapRoleArns(
+  account: string,
+  region: string,
+): string[] {
   const qualifier = GITHUB.bootstrapQualifier;
   return [
     `arn:aws:iam::${account}:role/cdk-${qualifier}-deploy-role-${account}-${region}`,

@@ -9,7 +9,8 @@ import {
   type ProviderRuntimeConfig,
 } from "./schema";
 
-type SyncParameterKey = "sync/clubs" | "sync/consumers" | "sync/match-refresh-policy";
+type SyncParameterKey =
+  "sync/clubs" | "sync/consumers" | "sync/match-refresh-policy";
 
 function syncParameterPath(ssmPrefix: string, key: SyncParameterKey): string {
   return `${ssmPrefix}/${key}`;
@@ -31,9 +32,18 @@ export async function loadProviderRuntimeConfig(args: {
 
   const [apiKey, clubsRaw, consumersRaw, policyRaw] = await Promise.all([
     getParameter(args.ssm, samsApiKeyParameterPath(), true),
-    getOptionalParameter(args.ssm, syncParameterPath(args.ssmPrefix, "sync/clubs")),
-    getOptionalParameter(args.ssm, syncParameterPath(args.ssmPrefix, "sync/consumers")),
-    getOptionalParameter(args.ssm, syncParameterPath(args.ssmPrefix, "sync/match-refresh-policy")),
+    getOptionalParameter(
+      args.ssm,
+      syncParameterPath(args.ssmPrefix, "sync/clubs"),
+    ),
+    getOptionalParameter(
+      args.ssm,
+      syncParameterPath(args.ssmPrefix, "sync/consumers"),
+    ),
+    getOptionalParameter(
+      args.ssm,
+      syncParameterPath(args.ssmPrefix, "sync/match-refresh-policy"),
+    ),
   ]);
 
   const value = providerRuntimeConfigSchema.parse({
@@ -68,7 +78,10 @@ async function getParameter(
   return value;
 }
 
-async function getOptionalParameter(ssm: SSMClient, name: string): Promise<string | undefined> {
+async function getOptionalParameter(
+  ssm: SSMClient,
+  name: string,
+): Promise<string | undefined> {
   try {
     return await getParameter(ssm, name, false);
   } catch {

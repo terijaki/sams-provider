@@ -20,7 +20,13 @@ export class SamsSyncMetaRepository {
 
   async get(job: string): Promise<SamsSyncMetaInput | null> {
     const { Item } = await this.entityRepository().get({ job });
-    return Item ? parseWithSchema(samsSyncMetaSchema, Item, "Failed to parse sync metadata") : null;
+    return Item
+      ? parseWithSchema(
+          samsSyncMetaSchema,
+          Item,
+          "Failed to parse sync metadata",
+        )
+      : null;
   }
 
   async put(input: {

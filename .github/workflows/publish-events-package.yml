@@ -24,22 +24,31 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
-          cache: true
 
       - name: Install dependencies
-        run: vp install
+        run: bun install --frozen-lockfile
 
-      - name: Check
-        run: vp check
+      - name: Lint
+        run: bun lint
+
+      - name: Format
+        run: bun fmt --check
+
+      - name: Typecheck
+        run: bun check
 
       - name: Test
-        run: vp test
+        run: bun run test
 
       - name: Pack events package
-        run: cd packages/sams-provider-events && vp pack
+        run: bun run pack:events
 
   publish:
     name: Publish to npm
@@ -54,21 +63,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: "26"
-          cache: true
-
-      - name: Install dependencies
-        run: vp install
+          bun-version: "1.5.0"
 
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
           registry-url: https://registry.npmjs.org
 
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+        working-directory: .
+
       - name: Pack
-        run: vp pack
+        run: bun run build
 
       - name: Publish when version is new
         id: publish

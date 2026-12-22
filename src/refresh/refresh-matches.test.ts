@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type {
   SamsClubInput,
@@ -147,7 +147,10 @@ function memoryRepos(
   options: { clubs?: SamsClubInput[] } = {},
 ): MatchRefreshRepos {
   const matches = [...seedMatches];
-  const teams = [teamRow("team-1", "Example Club 1"), teamRow("team-2", "Opponent")];
+  const teams = [
+    teamRow("team-1", "Example Club 1"),
+    teamRow("team-2", "Opponent"),
+  ];
   const syncMetaByJob = new Map<string, SamsSyncMetaInput>();
   // Fresh competition schedule meta so adaptive runs without due matches skip SAMS.
   syncMetaByJob.set("competition-schedule", {
@@ -172,8 +175,12 @@ function memoryRepos(
           ...(input.time ? { time: input.time } : {}),
           ...(input.series ? { series: input.series } : {}),
           ...(input.leagueUuid ? { leagueUuid: input.leagueUuid } : {}),
-          ...(input.competitionUuid ? { competitionUuid: input.competitionUuid } : {}),
-          ...(input.competitionName ? { competitionName: input.competitionName } : {}),
+          ...(input.competitionUuid
+            ? { competitionUuid: input.competitionUuid }
+            : {}),
+          ...(input.competitionName
+            ? { competitionName: input.competitionName }
+            : {}),
           ...(input.seasonUuid ? { seasonUuid: input.seasonUuid } : {}),
           sportsclubUuids: input.sportsclubUuids,
           hasResult: input.hasResult,
@@ -220,7 +227,9 @@ function memoryRepos(
           job: input.job,
           type: "sync-meta",
           status: input.status,
-          ...(input.itemCount !== undefined ? { itemCount: input.itemCount } : {}),
+          ...(input.itemCount !== undefined
+            ? { itemCount: input.itemCount }
+            : {}),
           durationMs: input.durationMs,
           ...(input.errorMessage ? { errorMessage: input.errorMessage } : {}),
           updatedAt: isoNow,
@@ -267,7 +276,9 @@ function samsClient(args: {
       data: [{ uuid: seasonUuid, name: "2026/27", currentSeason: true }],
     }),
     getAllLeagueMatches: async ({ query }) => {
-      listCalls.push(query["for-league"] ? `league:${query["for-league"]}` : "club");
+      listCalls.push(
+        query["for-league"] ? `league:${query["for-league"]}` : "club",
+      );
       return { data: { content: listContent, last: true } };
     },
     getLeagueMatchByUuid: async ({ path }) => {
@@ -279,13 +290,17 @@ function samsClient(args: {
     },
     getAllCompetitionMatchesWithFilter: async ({ query }) => {
       competitionListCalls.push(
-        query["for-sportsclub"] ? `club:${query["for-sportsclub"]}` : "competition",
+        query["for-sportsclub"]
+          ? `club:${query["for-sportsclub"]}`
+          : "competition",
       );
       return { data: { content: competitionListContent, last: true } };
     },
     getCompetitionMatchByUuid: async ({ path }) => {
       competitionDetailCalls.push(path.uuid);
-      const listed = competitionListContent.find((match) => match.uuid === path.uuid);
+      const listed = competitionListContent.find(
+        (match) => match.uuid === path.uuid,
+      );
       return { data: (listed as typeof rawMatch | undefined) ?? undefined };
     },
     getCompetitionByUuid: async ({ path }) => ({
@@ -295,7 +310,9 @@ function samsClient(args: {
       rankingCalls.push(path.uuid);
       return {
         data: {
-          content: [{ uuid: "team-1", teamName: "Example Club 1", rank: 1, points: 6 }],
+          content: [
+            { uuid: "team-1", teamName: "Example Club 1", rank: 1, points: 6 },
+          ],
         },
       };
     },
@@ -317,7 +334,9 @@ function samsClient(args: {
 }
 
 describe("refreshMatchesAndRankings", () => {
-  const clubs = [{ uuid: clubUuid, name: "Example Club", consumerIds: ["consumer-1"] }];
+  const clubs = [
+    { uuid: clubUuid, name: "Example Club", consumerIds: ["consumer-1"] },
+  ];
 
   it("does not fetch SAMS when adaptive refresh has stored matches that are not due", async () => {
     const listCalls: string[] = [];
@@ -501,7 +520,9 @@ describe("refreshMatchesAndRankings", () => {
       expect.stringContaining(`${leagueUuid}|${otherTeamMatch.date}|venue-2|`),
     );
 
-    const detail = JSON.parse(eventBridgeDetail(ranking, [clubUuid])) as { clubUuids?: string[] };
+    const detail = JSON.parse(eventBridgeDetail(ranking, [clubUuid])) as {
+      clubUuids?: string[];
+    };
     expect(detail.clubUuids).toContain(clubUuid);
   });
 
@@ -532,10 +553,14 @@ describe("refreshMatchesAndRankings", () => {
 
     expect(detailCalls).toEqual([]);
     expect(
-      publisher.published.some((event) => event.type === SamsEventType.matchBlockUpdated),
+      publisher.published.some(
+        (event) => event.type === SamsEventType.matchBlockUpdated,
+      ),
     ).toBe(false);
     expect(
-      publisher.published.some((event) => event.type === SamsEventType.leagueRankingUpdated),
+      publisher.published.some(
+        (event) => event.type === SamsEventType.leagueRankingUpdated,
+      ),
     ).toBe(true);
   });
 
@@ -551,7 +576,11 @@ describe("refreshMatchesAndRankings", () => {
       seasonUuid,
       location: { uuid: "venue-cup" },
       _embedded: {
-        team1: { uuid: cupTeamUuid, name: "Example Club Pokal", sportsclubUuid: clubUuid },
+        team1: {
+          uuid: cupTeamUuid,
+          name: "Example Club Pokal",
+          sportsclubUuid: clubUuid,
+        },
         team2: {
           uuid: opponentCupTeamUuid,
           name: "Opponent Pokal",
@@ -630,7 +659,9 @@ describe("refreshMatchesAndRankings", () => {
     if (!schedule || schedule.type !== SamsEventType.clubMatchScheduleUpdated) {
       throw new Error("expected schedule event");
     }
-    const cupProjection = schedule.payload.matches.find((match) => match.uuid === "cup-match-1");
+    const cupProjection = schedule.payload.matches.find(
+      (match) => match.uuid === "cup-match-1",
+    );
     expect(cupProjection?.series).toBe("competition");
     expect(cupProjection?.competitionUuid).toBe(competitionUuid);
     expect(cupProjection?.competitionName).toBe("Pokal");
@@ -638,17 +669,28 @@ describe("refreshMatchesAndRankings", () => {
     expect(cupProjection?.team2.uuid).toBe(opponentCupTeamUuid);
     expect(cupProjection?.team1.sportsclubUuid).toBe(clubUuid);
     expect(cupProjection?.team2.sportsclubUuid).toBe("club-2");
-    expect(cupProjection?.team1.logoUrl).toBe("https://cdn.example/sams-logos/club-1.png");
-    expect(cupProjection?.team2.logoUrl).toBe("https://cdn.example/sams-logos/club-2.webp");
+    expect(cupProjection?.team1.logoUrl).toBe(
+      "https://cdn.example/sams-logos/club-1.png",
+    );
+    expect(cupProjection?.team2.logoUrl).toBe(
+      "https://cdn.example/sams-logos/club-2.webp",
+    );
 
     const teamsEvent = publisher.published.find(
       (event) => event.type === SamsEventType.clubSeasonTeamsUpdated,
     );
-    if (!teamsEvent || teamsEvent.type !== SamsEventType.clubSeasonTeamsUpdated) {
+    if (
+      !teamsEvent ||
+      teamsEvent.type !== SamsEventType.clubSeasonTeamsUpdated
+    ) {
       throw new Error("expected club-season-teams event with aliases");
     }
-    const aliased = teamsEvent.payload.teams.find((team) => team.uuid === "team-1");
-    expect(aliased?.aliases).toEqual([{ uuid: cupTeamUuid, seasonUuid, competitionUuid }]);
+    const aliased = teamsEvent.payload.teams.find(
+      (team) => team.uuid === "team-1",
+    );
+    expect(aliased?.aliases).toEqual([
+      { uuid: cupTeamUuid, seasonUuid, competitionUuid },
+    ]);
   });
 
   it("refreshes due competition match blocks without ranking polls", async () => {
@@ -661,7 +703,11 @@ describe("refreshMatchesAndRankings", () => {
       seasonUuid,
       location: { uuid: "venue-cup" },
       _embedded: {
-        team1: { uuid: "cup-own", name: "Example Cup", sportsclubUuid: clubUuid },
+        team1: {
+          uuid: "cup-own",
+          name: "Example Cup",
+          sportsclubUuid: clubUuid,
+        },
         team2: { uuid: "cup-opp", name: "Opp Cup", sportsclubUuid: "club-2" },
       },
       results: null,
@@ -765,7 +811,9 @@ describe("refreshMatchesAndRankings", () => {
       "https://cdn.example/sams-logos/club-2.webp",
     );
 
-    const stored = (await repos.matches.listAll()).find((match) => match.uuid === "cup-match-due");
+    const stored = (await repos.matches.listAll()).find(
+      (match) => match.uuid === "cup-match-due",
+    );
     expect(stored?.sportsclubUuids.sort()).toEqual([clubUuid, "club-2"].sort());
   });
 });

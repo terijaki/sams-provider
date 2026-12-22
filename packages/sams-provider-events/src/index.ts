@@ -33,7 +33,11 @@ export {
   teamsSyncCompletedPayloadSchema,
 } from "./schemas";
 
-export { parseSamsEvent, parseSamsEventFromSqsBody, tryParseSamsEventFromSqsBody } from "./parse";
+export {
+  parseSamsEvent,
+  parseSamsEventFromSqsBody,
+  tryParseSamsEventFromSqsBody,
+} from "./parse";
 
 export type {
   Club,

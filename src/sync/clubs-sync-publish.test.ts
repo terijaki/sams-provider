@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { createEventEnvelope, SamsEventType } from "../events/schemas";
 import { assembleClubsSyncPublishBatch } from "./clubs-sync-publish";
 

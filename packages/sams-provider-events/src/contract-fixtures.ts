@@ -137,7 +137,11 @@ export const sampleClubMatchSchedule: ClubMatchSchedule = {
       uuid: "match-1",
       date: "2026-09-10",
       time: "18:00",
-      team1: { uuid: "team-1", name: "Example Club 1", sportsclubUuid: "club-1" },
+      team1: {
+        uuid: "team-1",
+        name: "Example Club 1",
+        sportsclubUuid: "club-1",
+      },
       team2: { uuid: "team-2", name: "Opponent", sportsclubUuid: "club-2" },
       host: "team-1",
       hasResult: false,

@@ -35,7 +35,8 @@ export const SamsEventType = {
   syncFailed: "sams.sync.failed",
 } as const;
 
-export type SamsEventTypeName = (typeof SamsEventType)[keyof typeof SamsEventType];
+export type SamsEventTypeName =
+  (typeof SamsEventType)[keyof typeof SamsEventType];
 
 export const SAMS_EVENT_TYPE_VALUES = [
   SamsEventType.clubsSyncCompleted,

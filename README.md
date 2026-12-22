@@ -75,7 +75,8 @@ queue.addToResourcePolicy(
     resources: [queue.queueArn],
     conditions: {
       ArnEquals: {
-        "aws:PrincipalArn": "arn:aws:iam::550271577754:role/sp-event-delivery-prod",
+        "aws:PrincipalArn":
+          "arn:aws:iam::550271577754:role/sp-event-delivery-prod",
       },
     },
   }),

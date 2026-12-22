@@ -15,7 +15,7 @@ Consumer-facing docs live in the root README, [`docs/consumers/`](../docs/consum
 When editing those files:
 
 - Focus on what club apps receive and how to use types, schemas, and parsers.
-- Do not include maintainer workflow (npm publish, CI, `vp pack`, contract-test mechanics, version-bump rules).
+- Do not include maintainer workflow (npm publish, CI, package builds, contract-test mechanics, version-bump rules).
 - Do not add export inventory tables or other design-conversation context.
 - Link to other docs naturally — avoid labels like "human-readable".
 

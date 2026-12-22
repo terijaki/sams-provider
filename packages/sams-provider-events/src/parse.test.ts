@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { SamsEventType } from "./constants";
 import { contractPayloadFixtures } from "./contract-fixtures";
 import { parseSamsEventFromSqsBody } from "./parse";
@@ -39,7 +39,9 @@ describe("parseSamsEventFromSqsBody", () => {
       payload: contractPayloadFixtures[SamsEventType.clubUpdated],
     };
 
-    expect(parseSamsEventFromSqsBody(JSON.stringify(envelope))).toEqual(envelope);
+    expect(parseSamsEventFromSqsBody(JSON.stringify(envelope))).toEqual(
+      envelope,
+    );
   });
 
   it("ignores EventBridge routing metadata in detail", () => {

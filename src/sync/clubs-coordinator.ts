@@ -20,7 +20,9 @@ export function requireAssociationsForClubsSync(args: {
   associations: AssociationFanOutTarget[];
 }): void {
   if (args.associations.length === 0 && args.environment === "prod") {
-    throw new Error("No associations in DynamoDB index; run associations-sync before clubs sync");
+    throw new Error(
+      "No associations in DynamoDB index; run associations-sync before clubs sync",
+    );
   }
 }
 

@@ -8,7 +8,10 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import type { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import type { Construct } from "constructs";
 import { samsApiKeyParameterPath, ssmPrefix } from "../../src/config/schema";
-import { buildLambdaFunctionName, SpNodejsFunction } from "../construct/sp-nodejs-function";
+import {
+  buildLambdaFunctionName,
+  SpNodejsFunction,
+} from "../construct/sp-nodejs-function";
 import { computeResourceBranchSuffix } from "../db/env";
 import { cdkSentryDsn } from "../../utils/cdk-sentry";
 
@@ -38,8 +41,16 @@ export class SyncStack extends cdk.Stack {
     const branchSuffix = computeResourceBranchSuffix(environment, branch);
     const prefix = ssmPrefix(environment, branch);
     const samsDataTable = props.samsDataTable;
-    const logoBucket = s3.Bucket.fromBucketName(this, "LogoBucket", props.logoBucketName);
-    const eventBus = events.EventBus.fromEventBusName(this, "ProviderBus", props.eventBusName);
+    const logoBucket = s3.Bucket.fromBucketName(
+      this,
+      "LogoBucket",
+      props.logoBucketName,
+    );
+    const eventBus = events.EventBus.fromEventBusName(
+      this,
+      "ProviderBus",
+      props.eventBusName,
+    );
 
     const commonEnvironment = {
       CDK_ENVIRONMENT: environment,
@@ -67,16 +78,20 @@ export class SyncStack extends cdk.Stack {
       environment: commonEnvironment,
     }).lambdaFunction;
 
-    this.clubsSyncCoordinator = new SpNodejsFunction(this, "ClubsSyncCoordinator", {
-      namespace: "sams",
-      name: "clubs-sync-coordinator",
-      entry: path.join(__dirname, "../../lambda/clubs-sync-coordinator.ts"),
-      timeout: cdk.Duration.minutes(5),
-      environment: {
-        ...commonEnvironment,
-        CLUBS_SYNC_WORKER_FUNCTION_NAME: this.clubsSyncWorker.functionName,
+    this.clubsSyncCoordinator = new SpNodejsFunction(
+      this,
+      "ClubsSyncCoordinator",
+      {
+        namespace: "sams",
+        name: "clubs-sync-coordinator",
+        entry: path.join(__dirname, "../../lambda/clubs-sync-coordinator.ts"),
+        timeout: cdk.Duration.minutes(5),
+        environment: {
+          ...commonEnvironment,
+          CLUBS_SYNC_WORKER_FUNCTION_NAME: this.clubsSyncWorker.functionName,
+        },
       },
-    }).lambdaFunction;
+    ).lambdaFunction;
 
     this.teamsSync = new SpNodejsFunction(this, "TeamsSync", {
       namespace: "sams",
@@ -105,7 +120,11 @@ export class SyncStack extends cdk.Stack {
       eventBus.grantPutEventsTo(fn);
       fn.addToRolePolicy(
         new iam.PolicyStatement({
-          actions: ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"],
+          actions: [
+            "ssm:GetParameter",
+            "ssm:GetParameters",
+            "ssm:GetParametersByPath",
+          ],
           resources: [
             `arn:aws:ssm:${this.region}:${this.account}:parameter${prefix}/*`,
             `arn:aws:ssm:${this.region}:${this.account}:parameter${samsApiKeyParameterPath()}`,

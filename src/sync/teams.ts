@@ -1,9 +1,16 @@
 import type { SamsClient } from "sams-rest-v2";
 import type { ClubSubscription } from "../config/schema";
 import type { DomainEventPublisher } from "../events/publisher";
-import { createEventEnvelope, SamsEventType, snapshotVersion } from "../events/schemas";
+import {
+  createEventEnvelope,
+  SamsEventType,
+  snapshotVersion,
+} from "../events/schemas";
 import { publicLogoUrl } from "../logos/preserve";
-import { buildClubSeasonTeamsProjection, type TeamRecord } from "../projections/club-season-teams";
+import {
+  buildClubSeasonTeamsProjection,
+  type TeamRecord,
+} from "../projections/club-season-teams";
 import {
   buildClubSeasonRostersProjection,
   buildTeamRosterProjection,
@@ -45,7 +52,9 @@ export async function syncTeams(args: {
 
   const storedClubs = await args.repos.clubs.listAll();
   const configured = storedClubs.filter((club) =>
-    args.clubs.some((subscription) => subscription.uuid === club.sportsclubUuid),
+    args.clubs.some(
+      (subscription) => subscription.uuid === club.sportsclubUuid,
+    ),
   );
   if (configured.length === 0) {
     throw new Error(
@@ -53,9 +62,15 @@ export async function syncTeams(args: {
     );
   }
 
-  const sportsclubUuids = new Set(configured.map((club) => club.sportsclubUuid));
+  const sportsclubUuids = new Set(
+    configured.map((club) => club.sportsclubUuid),
+  );
   const associationUuids = [
-    ...new Set(configured.flatMap((club) => (club.associationUuid ? [club.associationUuid] : []))),
+    ...new Set(
+      configured.flatMap((club) =>
+        club.associationUuid ? [club.associationUuid] : [],
+      ),
+    ),
   ];
   if (associationUuids.length === 0) {
     throw new Error("Configured clubs have no associationUuid");
@@ -131,9 +146,16 @@ export async function syncTeams(args: {
       name: league.name,
       associationUuid: league.associationUuid ?? associationUuids[0] ?? "",
       seasonUuid: seasonUuid,
-      ...(league.leagueHierarchyUuid ? { leagueHierarchyUuid: league.leagueHierarchyUuid } : {}),
-      ...(league.leagueHierarchyUuid && hierarchyLevelByUuid.has(league.leagueHierarchyUuid)
-        ? { leagueHierarchyLevel: hierarchyLevelByUuid.get(league.leagueHierarchyUuid) }
+      ...(league.leagueHierarchyUuid
+        ? { leagueHierarchyUuid: league.leagueHierarchyUuid }
+        : {}),
+      ...(league.leagueHierarchyUuid &&
+      hierarchyLevelByUuid.has(league.leagueHierarchyUuid)
+        ? {
+            leagueHierarchyLevel: hierarchyLevelByUuid.get(
+              league.leagueHierarchyUuid,
+            ),
+          }
         : {}),
       ttl: unixTtlFromNow(30),
     });
@@ -145,7 +167,10 @@ export async function syncTeams(args: {
   );
   const previousRosters = await args.repos.rosters.listAll();
   const previousRosterHashByTeamUuid = new Map(
-    previousRosters.map((roster) => [roster.teamUuid, rosterProjectionSnapshot(roster)]),
+    previousRosters.map((roster) => [
+      roster.teamUuid,
+      rosterProjectionSnapshot(roster),
+    ]),
   );
   const syncedTeamUuids = new Set<string>();
   const changedTeamUuids: string[] = [];
@@ -196,7 +221,9 @@ export async function syncTeams(args: {
         const leagueHierarchyLevel = league.leagueHierarchyUuid
           ? hierarchyLevelByUuid.get(league.leagueHierarchyUuid)
           : undefined;
-        const previous = previousTeams.find((stored) => stored.uuid === team.uuid);
+        const previous = previousTeams.find(
+          (stored) => stored.uuid === team.uuid,
+        );
         const item = {
           uuid: team.uuid,
           name: team.name,
@@ -205,10 +232,15 @@ export async function syncTeams(args: {
           associationUuid: team.associationUuid,
           leagueUuid: league.uuid,
           leagueName: league.name,
-          ...(leagueHierarchyLevel !== undefined ? { leagueHierarchyLevel } : {}),
+          ...(leagueHierarchyLevel !== undefined
+            ? { leagueHierarchyLevel }
+            : {}),
           seasonUuid: seasonUuid,
           seasonName: seasonName,
-          seasonalAliases: aliasesForSeason(previous?.seasonalAliases, seasonUuid),
+          seasonalAliases: aliasesForSeason(
+            previous?.seasonalAliases,
+            seasonUuid,
+          ),
           ttl: unixTtlFromNow(365),
         };
         await args.repos.teams.upsert(item);
@@ -226,9 +258,15 @@ export async function syncTeams(args: {
         } else if ("error" in rosterResult && rosterResult.error) {
           // Transient failures should not wipe roster data.
         } else {
-          const rosterData = rosterResult.data ?? { players: [], officials: [] };
+          const rosterData = rosterResult.data ?? {
+            players: [],
+            officials: [],
+          };
           const players = mapRosterPlayers(team.uuid, rosterData.players ?? []);
-          const officials = mapRosterOfficials(team.uuid, rosterData.officials ?? []);
+          const officials = mapRosterOfficials(
+            team.uuid,
+            rosterData.officials ?? [],
+          );
           const upsertedRoster = await args.repos.rosters.upsert({
             teamUuid: team.uuid,
             players,
@@ -236,7 +274,8 @@ export async function syncTeams(args: {
             ttl: unixTtlFromNow(365),
           });
           if (
-            rosterProjectionSnapshot(upsertedRoster) !== previousRosterHashByTeamUuid.get(team.uuid)
+            rosterProjectionSnapshot(upsertedRoster) !==
+            previousRosterHashByTeamUuid.get(team.uuid)
           ) {
             changedRosterTeamUuids.add(team.uuid);
           }
@@ -253,7 +292,10 @@ export async function syncTeams(args: {
 
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   for (const existing of previousTeams) {
-    if (!syncedTeamUuids.has(existing.uuid) && existing.updatedAt < oneHourAgo) {
+    if (
+      !syncedTeamUuids.has(existing.uuid) &&
+      existing.updatedAt < oneHourAgo
+    ) {
       if (previousRosterHashByTeamUuid.has(existing.uuid)) {
         changedRosterTeamUuids.add(existing.uuid);
         teamContextByUuid.set(existing.uuid, {

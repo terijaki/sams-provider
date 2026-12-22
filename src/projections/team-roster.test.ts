@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import {
   buildClubSeasonRostersProjection,
   buildTeamRosterProjection,
@@ -36,7 +36,9 @@ describe("team-roster projection", () => {
             portraitImageLink: "https://sams.example/portraits/player-1.jpg",
           },
         ],
-        officials: [{ uuid: "official-1", name: "Coach Example", role: "Coach" }],
+        officials: [
+          { uuid: "official-1", name: "Coach Example", role: "Coach" },
+        ],
         lastSyncedAt: "2026-08-27T12:00:00.000Z",
       },
       season,
@@ -44,7 +46,9 @@ describe("team-roster projection", () => {
     });
 
     expect(projection.team.sportsclubUuid).toBe("club-1");
-    expect(projection.players[0]?.portraitUrl).toBe("https://sams.example/portraits/player-1.jpg");
+    expect(projection.players[0]?.portraitUrl).toBe(
+      "https://sams.example/portraits/player-1.jpg",
+    );
     expect(projection.officials[0]?.role).toBe("Coach");
   });
 

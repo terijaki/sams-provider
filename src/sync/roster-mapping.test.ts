@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { mapRosterOfficials, mapRosterPlayers } from "./roster-mapping";
 
 describe("roster mapping", () => {
@@ -6,7 +6,9 @@ describe("roster mapping", () => {
     const players = mapRosterPlayers("team-1", [
       { name: "Jane Player", jerseyNumber: 7, position: "OH" },
     ]);
-    const officials = mapRosterOfficials("team-1", [{ name: "Coach Example", role: "Coach" }]);
+    const officials = mapRosterOfficials("team-1", [
+      { name: "Coach Example", role: "Coach" },
+    ]);
 
     expect(players).toHaveLength(1);
     expect(players[0]?.uuid).toMatch(/^[0-9a-f-]{36}$/);

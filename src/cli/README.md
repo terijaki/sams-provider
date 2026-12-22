@@ -6,7 +6,7 @@ Public consumers are registered **only** on the production provider account (`55
 
 The CLI resolves the club from the provider index, stores the subscription in SSM, and wires EventBridge to the consumer queue. It does not create queues.
 
-Entry point: `scripts/sams-provider.ts` (`vp run register`, `vp run full-sync`). Implementation: `src/cli/register.ts`, `src/cli/full-sync.ts`.
+Entry point: `scripts/sams-provider.ts` (`bun run register`, `bun run full-sync`). Implementation: `src/cli/register.ts`, `src/cli/full-sync.ts`.
 
 ## Prerequisites
 
@@ -24,7 +24,7 @@ Entry point: `scripts/sams-provider.ts` (`vp run register`, `vp run full-sync`).
 ## Command
 
 ```sh
-varlock run -- vp run register -- --club "Club Name" --account 123456789012
+varlock run -- bun run register --club "Club Name" --account 123456789012
 ```
 
 Same binary:
@@ -38,7 +38,7 @@ Repeat once per consumer AWS account that should receive events. A club with two
 Internal test against the dev bus:
 
 ```sh
-varlock run -- vp run register -- --club "Club Name" --account 123456789012 --environment dev
+varlock run -- bun run register --club "Club Name" --account 123456789012 --environment dev
 ```
 
 ### Flags
@@ -78,13 +78,13 @@ EventBridge does not currently use a target DLQ. A bad queue policy or customer-
 Re-run clubs + teams + match snapshot for every registered club (consumer-facing catch-up):
 
 ```sh
-AWS_PROFILE=sams-provider-PRODUCTION vpx bun ./scripts/sams-provider.ts full-sync
+AWS_PROFILE=sams-provider-PRODUCTION bun ./scripts/sams-provider.ts full-sync
 ```
 
 Same via package script:
 
 ```sh
-AWS_PROFILE=sams-provider-PRODUCTION vp run full-sync
+AWS_PROFILE=sams-provider-PRODUCTION bun run full-sync
 ```
 
 | Flag                       | Default | Meaning                                             |
@@ -100,7 +100,7 @@ AWS_PROFILE=sams-provider-PRODUCTION vp run full-sync
 Example after clubs already ran and teams was rate-limited:
 
 ```sh
-AWS_PROFILE=sams-provider-PRODUCTION vpx bun ./scripts/sams-provider.ts full-sync --skip-clubs
+AWS_PROFILE=sams-provider-PRODUCTION bun ./scripts/sams-provider.ts full-sync --skip-clubs
 ```
 
 ## Failures

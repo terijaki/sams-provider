@@ -1,6 +1,13 @@
 import type { ClubSubscription, MatchRefreshPolicy } from "../config/schema";
-import type { DomainEventPublisher, PublishBatchItem } from "../events/publisher";
-import { createEventEnvelope, SamsEventType, type SamsEvent } from "../events/schemas";
+import type {
+  DomainEventPublisher,
+  PublishBatchItem,
+} from "../events/publisher";
+import {
+  createEventEnvelope,
+  SamsEventType,
+  type SamsEvent,
+} from "../events/schemas";
 import {
   buildMatchBlocks,
   dueRefreshDecisions,
@@ -21,7 +28,10 @@ import {
   buildClubMatchScheduleEvents,
   type ClubScheduleWindowMode,
 } from "../projections/club-match-schedule";
-import { buildMatchBlockProjection, type SamsLeagueMatch } from "../projections/match-block";
+import {
+  buildMatchBlockProjection,
+  type SamsLeagueMatch,
+} from "../projections/match-block";
 import { publicLogoUrl } from "../logos/preserve";
 import { buildClubSeasonTeamsProjection } from "../projections/club-season-teams";
 import { unwrapSamsResult } from "../sams/result";
@@ -32,7 +42,11 @@ import {
   type CompetitionMatchSams,
   type ResolvedCupTeam,
 } from "../sync/competition-matches";
-import type { SamsMatchInput, SamsSyncMetaInput, SamsTeamInput } from "@lib/db/schemas";
+import type {
+  SamsMatchInput,
+  SamsSyncMetaInput,
+  SamsTeamInput,
+} from "@lib/db/schemas";
 import type { SamsMatchUpsertInput } from "@lib/db/repositories/sams-matches-repository";
 import type { SamsTeamUpsertInput } from "@lib/db/repositories/sams-teams-repository";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
@@ -220,7 +234,10 @@ export async function refreshMatchesAndRankings(args: {
   }
   if (competitionRefresh.aliasUpdatedParentUuids.length > 0) {
     aliasUpdatedParentUuids = [
-      ...new Set([...aliasUpdatedParentUuids, ...competitionRefresh.aliasUpdatedParentUuids]),
+      ...new Set([
+        ...aliasUpdatedParentUuids,
+        ...competitionRefresh.aliasUpdatedParentUuids,
+      ]),
     ].sort();
   }
 
@@ -260,9 +277,10 @@ export async function refreshMatchesAndRankings(args: {
 
       let sportsclubUuids = [
         ...new Set(
-          [detail._embedded?.team1?.sportsclubUuid, detail._embedded?.team2?.sportsclubUuid].filter(
-            (uuid): uuid is string => !!uuid,
-          ),
+          [
+            detail._embedded?.team1?.sportsclubUuid,
+            detail._embedded?.team2?.sportsclubUuid,
+          ].filter((uuid): uuid is string => !!uuid),
         ),
       ];
       let enriched: SamsLeagueMatch =
@@ -270,14 +288,20 @@ export async function refreshMatchesAndRankings(args: {
           ? {
               ...detail,
               series: "competition",
-              ...(block.competitionUuid ? { competitionUuid: block.competitionUuid } : {}),
-              ...(block.competitionName ? { competitionName: block.competitionName } : {}),
+              ...(block.competitionUuid
+                ? { competitionUuid: block.competitionUuid }
+                : {}),
+              ...(block.competitionName
+                ? { competitionName: block.competitionName }
+                : {}),
             }
           : { ...detail, series: "league" };
 
       if (block.series === "competition") {
         const previous = storedByUuid.get(matchUuid);
-        const previousEmbedded = parseStoredCompetitionEmbedded(previous?.rawJson);
+        const previousEmbedded = parseStoredCompetitionEmbedded(
+          previous?.rawJson,
+        );
         const sides = await enrichCompetitionMatchSides({
           sams: args.sams,
           match: {
@@ -287,7 +311,9 @@ export async function refreshMatchesAndRankings(args: {
             competitionUuid: detail.competitionUuid ?? block.competitionUuid,
             seasonUuid: detail.seasonUuid,
             host: detail.host,
-            location: detail.location ? { uuid: detail.location.uuid } : undefined,
+            location: detail.location
+              ? { uuid: detail.location.uuid }
+              : undefined,
             _embedded: detail._embedded,
             results: detail.results,
           },
@@ -307,7 +333,9 @@ export async function refreshMatchesAndRankings(args: {
           })._embedded,
         };
         const seasonUuid =
-          detail.seasonUuid ?? previous?.seasonUuid ?? (await resolveCurrentSeason(args))?.uuid;
+          detail.seasonUuid ??
+          previous?.seasonUuid ??
+          (await resolveCurrentSeason(args))?.uuid;
         if (seasonUuid) {
           await recordRegisteredCupAliases({
             repos: args.repos,
@@ -325,10 +353,16 @@ export async function refreshMatchesAndRankings(args: {
         ...(detail.date ? { date: detail.date } : {}),
         ...(detail.time ? { time: detail.time } : {}),
         ...(detail.leagueUuid ? { leagueUuid: detail.leagueUuid } : {}),
-        ...(block.competitionUuid ? { competitionUuid: block.competitionUuid } : {}),
-        ...(block.competitionName ? { competitionName: block.competitionName } : {}),
+        ...(block.competitionUuid
+          ? { competitionUuid: block.competitionUuid }
+          : {}),
+        ...(block.competitionName
+          ? { competitionName: block.competitionName }
+          : {}),
         ...(detail.seasonUuid ? { seasonUuid: detail.seasonUuid } : {}),
-        ...(detail.location?.uuid ? { locationUuid: detail.location.uuid } : {}),
+        ...(detail.location?.uuid
+          ? { locationUuid: detail.location.uuid }
+          : {}),
         sportsclubUuids,
         hasResult: Boolean(detail.results?.winner),
         matchBlockId: block.id,
@@ -354,8 +388,12 @@ export async function refreshMatchesAndRankings(args: {
           matchBlockId: block.id,
           series: block.series,
           ...(block.leagueUuid ? { leagueUuid: block.leagueUuid } : {}),
-          ...(block.competitionUuid ? { competitionUuid: block.competitionUuid } : {}),
-          ...(block.competitionName ? { competitionName: block.competitionName } : {}),
+          ...(block.competitionUuid
+            ? { competitionUuid: block.competitionUuid }
+            : {}),
+          ...(block.competitionName
+            ? { competitionName: block.competitionName }
+            : {}),
           date: block.date,
           refreshState: decision.state,
           cachedAt,
@@ -376,10 +414,15 @@ export async function refreshMatchesAndRankings(args: {
 
   const preferredRankingBlockIds = new Set(
     blocks
-      .filter((block) => blockIntersectsRegisteredClubs(block, registeredClubUuids))
+      .filter((block) =>
+        blockIntersectsRegisteredClubs(block, registeredClubUuids),
+      )
       .map((block) => block.id),
   );
-  const rankingDecisions = rankingDueLeagueDecisions(allDecisions, preferredRankingBlockIds);
+  const rankingDecisions = rankingDueLeagueDecisions(
+    allDecisions,
+    preferredRankingBlockIds,
+  );
   const resolvedSeasonUuid =
     storedMatches.find((match) => match.seasonUuid)?.seasonUuid ??
     (await resolveCurrentSeason(args))?.uuid ??
@@ -570,7 +613,9 @@ function toPlannedMatch(match: SamsMatchInput): PlannedMatch {
     series,
     leagueUuid: match.leagueUuid ?? null,
     competitionUuid: match.competitionUuid ?? null,
-    ...(match.competitionName ? { competitionName: match.competitionName } : {}),
+    ...(match.competitionName
+      ? { competitionName: match.competitionName }
+      : {}),
     locationUuid: match.locationUuid,
     hasResult: match.hasResult,
     sportsclubUuids: match.sportsclubUuids,
@@ -640,7 +685,9 @@ async function fetchMatchDetail(args: {
 }): Promise<SamsLeagueMatch | undefined> {
   if (args.series === "competition") {
     const { data, error } = unwrapSamsResult(
-      await args.sams.getCompetitionMatchByUuid({ path: { uuid: args.matchUuid } }),
+      await args.sams.getCompetitionMatchByUuid({
+        path: { uuid: args.matchUuid },
+      }),
     );
     if (error || !data?.uuid) {
       return undefined;
@@ -658,8 +705,16 @@ async function fetchMatchDetail(args: {
 
 function parseStoredCompetitionEmbedded(rawJson: string | undefined):
   | {
-      team1?: { uuid?: string | null; name?: string | null; sportsclubUuid?: string | null } | null;
-      team2?: { uuid?: string | null; name?: string | null; sportsclubUuid?: string | null } | null;
+      team1?: {
+        uuid?: string | null;
+        name?: string | null;
+        sportsclubUuid?: string | null;
+      } | null;
+      team2?: {
+        uuid?: string | null;
+        name?: string | null;
+        sportsclubUuid?: string | null;
+      } | null;
     }
   | undefined {
   if (!rawJson) {
@@ -714,8 +769,12 @@ function toSamsLeagueMatchShape(match: {
     ...(match.date !== undefined ? { date: match.date } : {}),
     ...(match.time !== undefined ? { time: match.time } : {}),
     series: "competition",
-    ...(match.competitionUuid ? { competitionUuid: match.competitionUuid } : {}),
-    ...(match.competitionName ? { competitionName: match.competitionName } : {}),
+    ...(match.competitionUuid
+      ? { competitionUuid: match.competitionUuid }
+      : {}),
+    ...(match.competitionName
+      ? { competitionName: match.competitionName }
+      : {}),
     ...(match.seasonUuid !== undefined ? { seasonUuid: match.seasonUuid } : {}),
     ...(match.host !== undefined ? { host: match.host } : {}),
     ...(match.location ? { location: match.location } : {}),
@@ -788,7 +847,8 @@ async function ensureCompetitionSchedules(args: {
   const meta = await args.repos.syncMeta.get("competition-schedule");
   const stale =
     !meta?.updatedAt ||
-    args.now.getTime() - new Date(meta.updatedAt).getTime() >= LEAGUE_SCHEDULE_STALE_MS;
+    args.now.getTime() - new Date(meta.updatedAt).getTime() >=
+      LEAGUE_SCHEDULE_STALE_MS;
   if (!args.force && !stale) {
     return { planned: args.planned, aliasUpdatedParentUuids: [] };
   }
@@ -815,16 +875,24 @@ async function clubSeasonTeamsEventsForParents(args: {
     return [];
   }
   const parents = (
-    await Promise.all(args.parentTeamUuids.map((uuid) => args.repos.teams.get(uuid)))
+    await Promise.all(
+      args.parentTeamUuids.map((uuid) => args.repos.teams.get(uuid)),
+    )
   ).filter((team): team is SamsTeamInput => team !== null);
   if (parents.length === 0) {
     return [];
   }
 
-  const sportsclubUuids = [...new Set(parents.map((team) => team.sportsclubUuid))];
+  const sportsclubUuids = [
+    ...new Set(parents.map((team) => team.sportsclubUuid)),
+  ];
   const storedClubs = await args.repos.clubs.listAll();
-  const clubByUuid = new Map(storedClubs.map((club) => [club.sportsclubUuid, club]));
-  const subscriptionByUuid = new Map(args.clubs.map((club) => [club.uuid, club]));
+  const clubByUuid = new Map(
+    storedClubs.map((club) => [club.sportsclubUuid, club]),
+  );
+  const subscriptionByUuid = new Map(
+    args.clubs.map((club) => [club.uuid, club]),
+  );
   const events: SamsEvent[] = [];
 
   for (const sportsclubUuid of sportsclubUuids) {
@@ -835,7 +903,9 @@ async function clubSeasonTeamsEventsForParents(args: {
     }
     const teams = args.repos.teams.listBySportsclub
       ? await args.repos.teams.listBySportsclub(sportsclubUuid)
-      : (await args.repos.teams.listAll()).filter((team) => team.sportsclubUuid === sportsclubUuid);
+      : (await args.repos.teams.listAll()).filter(
+          (team) => team.sportsclubUuid === sportsclubUuid,
+        );
     events.push(
       createEventEnvelope({
         type: SamsEventType.clubSeasonTeamsUpdated,
@@ -845,8 +915,12 @@ async function clubSeasonTeamsEventsForParents(args: {
             sportsclubUuid: storedClub.sportsclubUuid,
             name: storedClub.name,
             nameSlug: storedClub.nameSlug,
-            ...(storedClub.associationUuid ? { associationUuid: storedClub.associationUuid } : {}),
-            ...(storedClub.associationName ? { associationName: storedClub.associationName } : {}),
+            ...(storedClub.associationUuid
+              ? { associationUuid: storedClub.associationUuid }
+              : {}),
+            ...(storedClub.associationName
+              ? { associationName: storedClub.associationName }
+              : {}),
             logoUrl: publicLogoUrl({
               publicBaseUrl: args.publicLogoBaseUrl,
               logoS3Key: storedClub.logoS3Key,
@@ -889,7 +963,9 @@ function hasLeagueWideCoverage(args: {
   return args.planned.some(
     (match) =>
       match.leagueUuid === args.leagueUuid &&
-      match.sportsclubUuids.every((uuid) => !args.registeredClubUuids.has(uuid)),
+      match.sportsclubUuids.every(
+        (uuid) => !args.registeredClubUuids.has(uuid),
+      ),
   );
 }
 
@@ -914,13 +990,18 @@ async function ensureLeagueSchedules(args: {
   }
 
   const registeredClubUuids = new Set(args.clubs.map((club) => club.uuid));
-  const plannedByUuid = new Map(args.planned.map((match) => [match.uuid, match]));
+  const plannedByUuid = new Map(
+    args.planned.map((match) => [match.uuid, match]),
+  );
 
   for (const leagueUuid of args.leagueUuids) {
-    const meta = await args.repos.syncMeta.get(leagueScheduleJobKey(leagueUuid));
+    const meta = await args.repos.syncMeta.get(
+      leagueScheduleJobKey(leagueUuid),
+    );
     const stale =
       !meta?.updatedAt ||
-      args.now.getTime() - new Date(meta.updatedAt).getTime() >= LEAGUE_SCHEDULE_STALE_MS;
+      args.now.getTime() - new Date(meta.updatedAt).getTime() >=
+        LEAGUE_SCHEDULE_STALE_MS;
     const missingCoverage = !hasLeagueWideCoverage({
       planned: [...plannedByUuid.values()],
       leagueUuid,
@@ -1005,7 +1086,10 @@ async function fetchMatchesForQuery(args: {
       },
     });
     for (const match of data?.content ?? []) {
-      const plannedMatch = await upsertListedMatch({ repos: args.repos, match });
+      const plannedMatch = await upsertListedMatch({
+        repos: args.repos,
+        match,
+      });
       if (plannedMatch) {
         planned.push(plannedMatch);
       }
@@ -1041,7 +1125,9 @@ async function upsertListedMatch(args: {
     ...(args.match.time ? { time: args.match.time } : {}),
     ...(args.match.leagueUuid ? { leagueUuid: args.match.leagueUuid } : {}),
     ...(args.match.seasonUuid ? { seasonUuid: args.match.seasonUuid } : {}),
-    ...(args.match.location?.uuid ? { locationUuid: args.match.location.uuid } : {}),
+    ...(args.match.location?.uuid
+      ? { locationUuid: args.match.location.uuid }
+      : {}),
     sportsclubUuids,
     hasResult: Boolean(args.match.results?.winner),
     rawJson: JSON.stringify({ ...args.match, series: "league" }),
@@ -1071,13 +1157,21 @@ async function resolveCurrentSeason(args: {
   const storedSeasons = await args.repos.seasons.listAll();
   const storedCurrent = storedSeasons.find((season) => season.currentSeason);
   if (storedCurrent?.uuid && storedCurrent.name) {
-    return { uuid: storedCurrent.uuid, name: storedCurrent.name, current: true };
+    return {
+      uuid: storedCurrent.uuid,
+      name: storedCurrent.name,
+      current: true,
+    };
   }
 
   const { data: seasons } = await args.sams.getAllSeasons({});
   const currentSeason = seasons?.find((season) => season.currentSeason);
   if (currentSeason?.uuid && currentSeason.name) {
-    return { uuid: currentSeason.uuid, name: currentSeason.name, current: true };
+    return {
+      uuid: currentSeason.uuid,
+      name: currentSeason.name,
+      current: true,
+    };
   }
   return undefined;
 }

@@ -1,6 +1,10 @@
 #!/usr/bin/env bun
 import "varlock/auto-load";
-import { parseRegisterArgs, registerConsumer, REGISTER_USAGE } from "../src/cli/register";
+import {
+  parseRegisterArgs,
+  registerConsumer,
+  REGISTER_USAGE,
+} from "../src/cli/register";
 import {
   createFullSyncDeps,
   FULL_SYNC_USAGE,
@@ -25,7 +29,8 @@ async function main(): Promise<void> {
         ),
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Registration failed";
+      const message =
+        error instanceof Error ? error.message : "Registration failed";
       console.error(message);
       process.exit(1);
     }
@@ -37,7 +42,8 @@ async function main(): Promise<void> {
       const args = parseFullSyncArgs(rest);
       await runFullSync(args, createFullSyncDeps());
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Full sync failed";
+      const message =
+        error instanceof Error ? error.message : "Full sync failed";
       console.error(message);
       process.exit(1);
     }

@@ -54,8 +54,17 @@
  */
 
 import fc from "fast-check";
-import { differs, oracleProperty, pass, type Observation, type Verdict } from "@tanstack/oracles";
-import { DEFAULT_MATCH_REFRESH_POLICY, type MatchRefreshPolicy } from "../config/schema";
+import {
+  differs,
+  oracleProperty,
+  pass,
+  type Observation,
+  type Verdict,
+} from "@tanstack/oracles";
+import {
+  DEFAULT_MATCH_REFRESH_POLICY,
+  type MatchRefreshPolicy,
+} from "../config/schema";
 import {
   buildMatchBlocks,
   dueRefreshDecisions,
@@ -165,7 +174,14 @@ function modelBerlinUtcMs(
   const year = Number(m[1]);
   const month = Number(m[2]);
   const day = Number(m[3]);
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+  if (
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59 ||
+    seconds < 0 ||
+    seconds > 59
+  ) {
     return null;
   }
   const naive = Date.UTC(year, month - 1, day, hours, minutes, seconds, 0);
@@ -195,7 +211,11 @@ function venueKeyOf(venue: VenueKind): string {
   return "unknown";
 }
 
-function renderTime(spelling: TimeSpelling, hour: number, minute: number): string | null {
+function renderTime(
+  spelling: TimeSpelling,
+  hour: number,
+  minute: number,
+): string | null {
   if (spelling === "null") {
     return null;
   }
@@ -234,7 +254,10 @@ function decideWindows(
   allHaveResults: boolean,
 ): Pick<
   BlockExpected,
-  "state" | "shouldRefreshMatches" | "shouldRefreshRankings" | "pollIntervalMinutes"
+  | "state"
+  | "shouldRefreshMatches"
+  | "shouldRefreshRankings"
+  | "pollIntervalMinutes"
 > {
   if (startMs === null) {
     return {
@@ -267,15 +290,25 @@ function decideWindows(
     state = MatchRefreshState.preMatchWindow;
     pollIntervalMinutes = POLICY.pollMinutes.preMatch;
   } else if (hoursUntilStart > 0) {
-    state = sequential ? MatchRefreshState.sequentialWindow : MatchRefreshState.activeWindow;
+    state = sequential
+      ? MatchRefreshState.sequentialWindow
+      : MatchRefreshState.activeWindow;
     pollIntervalMinutes = POLICY.pollMinutes.approaching;
   } else if (hoursAfterStart <= activeUntil && !allHaveResults) {
-    state = sequential ? MatchRefreshState.sequentialWindow : MatchRefreshState.activeWindow;
+    state = sequential
+      ? MatchRefreshState.sequentialWindow
+      : MatchRefreshState.activeWindow;
     pollIntervalMinutes = POLICY.pollMinutes.active;
-  } else if (allHaveResults && hoursAfterStart * 60 <= POLICY.recentlyFinishedMinutes) {
+  } else if (
+    allHaveResults &&
+    hoursAfterStart * 60 <= POLICY.recentlyFinishedMinutes
+  ) {
     state = MatchRefreshState.recentlyFinished;
     pollIntervalMinutes = POLICY.pollMinutes.recentlyFinished;
-  } else if (allHaveResults && hoursAfterStart * 60 <= POLICY.settledAfterMinutes) {
+  } else if (
+    allHaveResults &&
+    hoursAfterStart * 60 <= POLICY.settledAfterMinutes
+  ) {
     state = MatchRefreshState.recentlyFinished;
     pollIntervalMinutes = POLICY.pollMinutes.completedBackoff;
   } else if (allHaveResults) {
@@ -293,7 +326,12 @@ function decideWindows(
       state === MatchRefreshState.sequentialWindow ||
       state === MatchRefreshState.recentlyFinished);
 
-  return { state, shouldRefreshMatches, shouldRefreshRankings, pollIntervalMinutes };
+  return {
+    state,
+    shouldRefreshMatches,
+    shouldRefreshRankings,
+    pollIntervalMinutes,
+  };
 }
 
 function modelExpected(plan: History): Expected {
@@ -302,7 +340,12 @@ function modelExpected(plan: History): Expected {
     if (match.omitDate || !match.league) {
       continue;
     }
-    const key = [match.league, DATE, venueKeyOf(match.venue), kickoffKey(match)].join("|");
+    const key = [
+      match.league,
+      DATE,
+      venueKeyOf(match.venue),
+      kickoffKey(match),
+    ].join("|");
     const list = groups.get(key) ?? [];
     list.push(match);
     groups.set(key, list);
@@ -317,7 +360,9 @@ function modelExpected(plan: History): Expected {
       continue;
     }
     const known = grouped.every((m) => timeKnown(m.spelling));
-    const startMs = known ? modelBerlinUtcMs(DATE, first.hour, first.minute, 0) : null;
+    const startMs = known
+      ? modelBerlinUtcMs(DATE, first.hour, first.minute, 0)
+      : null;
     const allHaveResults = grouped.every((m) => m.hasResult);
     const sequential = grouped.length > 1;
     const windows = decideWindows(startMs, nowMs, sequential, allHaveResults);
@@ -332,7 +377,8 @@ function modelExpected(plan: History): Expected {
       date: DATE,
       venueKey: venueKeyOf(first.venue),
       sportsclubUuids,
-      scheduledStart: startMs === null ? "Invalid Date" : new Date(startMs).toISOString(),
+      scheduledStart:
+        startMs === null ? "Invalid Date" : new Date(startMs).toISOString(),
       allHaveResults,
       timeKnown: known,
       nextRefreshAfter,
@@ -341,11 +387,17 @@ function modelExpected(plan: History): Expected {
   }
 
   const blocksInBuildOrder = [...blocks];
-  blocks.sort((a, b) => a.matchUuids.join(",").localeCompare(b.matchUuids.join(",")));
+  blocks.sort((a, b) =>
+    a.matchUuids.join(",").localeCompare(b.matchUuids.join(",")),
+  );
 
-  const dueCount = blocks.filter((b) => b.shouldRefreshMatches || b.shouldRefreshRankings).length;
+  const dueCount = blocks.filter(
+    (b) => b.shouldRefreshMatches || b.shouldRefreshRankings,
+  ).length;
 
-  const rankingCandidates = blocksInBuildOrder.filter((b) => b.shouldRefreshRankings);
+  const rankingCandidates = blocksInBuildOrder.filter(
+    (b) => b.shouldRefreshRankings,
+  );
   const byLeague = new Map<string, BlockExpected>();
   const preferUuid =
     plan.preferIndex >= 0 && plan.preferIndex < plan.matches.length
@@ -383,7 +435,12 @@ function toPlanned(match: MatchH): PlannedMatch {
     date: match.omitDate ? null : DATE,
     time: renderTime(match.spelling, match.hour, match.minute),
     series: "league",
-    leagueUuid: match.league === "L1" ? "league-1" : match.league === "L2" ? "league-2" : null,
+    leagueUuid:
+      match.league === "L1"
+        ? "league-1"
+        : match.league === "L2"
+          ? "league-2"
+          : null,
     competitionUuid: null,
     locationUuid: match.venue === "none" ? null : venueKeyOf(match.venue),
     hasResult: match.hasResult,
@@ -406,7 +463,8 @@ function observeBlocks(
     .map((block, index) => {
       const decision = decisions[index];
       const startMs = Date.parse(block.scheduledStart);
-      const timeKnownBlock = block.scheduledStart !== "Invalid Date" && !Number.isNaN(startMs);
+      const timeKnownBlock =
+        block.scheduledStart !== "Invalid Date" && !Number.isNaN(startMs);
       return {
         matchUuids: [...block.matchUuids].sort(),
         leagueUuid: block.leagueUuid,
@@ -426,7 +484,9 @@ function observeBlocks(
         id: block.id,
       };
     })
-    .sort((a, b) => partitionKey(a.matchUuids).localeCompare(partitionKey(b.matchUuids)));
+    .sort((a, b) =>
+      partitionKey(a.matchUuids).localeCompare(partitionKey(b.matchUuids)),
+    );
 
   observe("partition", partition);
   observe(
@@ -454,13 +514,20 @@ function observeBlocks(
     if (row.matchUuids.length > 1 && row.timeKnown) {
       observe("reach", "shared-kickoff");
     }
-    if (row.state === MatchRefreshState.settled && !row.allHaveResults && row.timeKnown) {
+    if (
+      row.state === MatchRefreshState.settled &&
+      !row.allHaveResults &&
+      row.timeKnown
+    ) {
       observe("reach", "unfinished-settled");
     }
   }
 }
 
-function drive(plan: History, observe: (checkpoint: string, value: unknown) => void): void {
+function drive(
+  plan: History,
+  observe: (checkpoint: string, value: unknown) => void,
+): void {
   const planned = plan.matches.map(toPlanned);
   const now = new Date(REF_START_UTC_MS + plan.nowOffsetMinutes * 60_000);
 
@@ -469,7 +536,10 @@ function drive(plan: History, observe: (checkpoint: string, value: unknown) => v
     observe(
       "droppedUuids",
       planned
-        .filter((match) => !blocks.some((block) => block.matchUuids.includes(match.uuid)))
+        .filter(
+          (match) =>
+            !blocks.some((block) => block.matchUuids.includes(match.uuid)),
+        )
         .map((match) => match.uuid)
         .sort(),
     );
@@ -513,7 +583,10 @@ function drive(plan: History, observe: (checkpoint: string, value: unknown) => v
   } catch (error) {
     observe("threw", true);
     observe("throwName", error instanceof Error ? error.name : "unknown");
-    observe("throwMessage", error instanceof Error ? error.message : String(error));
+    observe(
+      "throwMessage",
+      error instanceof Error ? error.message : String(error),
+    );
     observe("partition", []);
     observe("dueCount", 0);
     observe("rankingPick", []);
@@ -594,7 +667,12 @@ function check(
     sportsclubUuids: b.sportsclubUuids,
     scheduledStart: b.scheduledStart,
   }));
-  const groupCmp = differs("partition", "kickoff group", actualGroups, expectedGroups);
+  const groupCmp = differs(
+    "partition",
+    "kickoff group",
+    actualGroups,
+    expectedGroups,
+  );
   if (groupCmp) {
     return groupCmp;
   }
@@ -603,7 +681,9 @@ function check(
   const actualIds = ((partition ?? []) as Array<{ id?: string }>)
     .map((b) => b.id ?? "")
     .sort((a, b) => a.localeCompare(b));
-  const expectedIds = expectedPartition.map((b) => b.id).sort((a, b) => a.localeCompare(b));
+  const expectedIds = expectedPartition
+    .map((b) => b.id)
+    .sort((a, b) => a.localeCompare(b));
   const idCmp = differs("partition", "kickoff group", actualIds, expectedIds);
   if (idCmp) {
     return idCmp;
@@ -618,7 +698,10 @@ function check(
           checkpoint: "partition",
           difference: "unknown-time block must not poll",
           law: "unknown time",
-          values: { actual: block, expected: { ...block, shouldRefreshMatches: false } },
+          values: {
+            actual: block,
+            expected: { ...block, shouldRefreshMatches: false },
+          },
         };
       }
     }
@@ -643,7 +726,12 @@ function check(
       id: r.id,
     };
   });
-  const windowsCmp = differs("partition", "refresh windows", windowRows, expectedPartition);
+  const windowsCmp = differs(
+    "partition",
+    "refresh windows",
+    windowRows,
+    expectedPartition,
+  );
   if (windowsCmp) {
     return windowsCmp;
   }
@@ -652,7 +740,12 @@ function check(
     .map((b) => ({
       matchBlockId: b.timeKnown
         ? [b.leagueUuid, b.date, b.venueKey, b.scheduledStart].join("|")
-        : [b.leagueUuid, b.date, b.venueKey, `__no-time__:${b.matchUuids[0]}`].join("|"),
+        : [
+            b.leagueUuid,
+            b.date,
+            b.venueKey,
+            `__no-time__:${b.matchUuids[0]}`,
+          ].join("|"),
       leagueUuid: b.leagueUuid,
       state: b.state,
       shouldRefreshMatches: b.shouldRefreshMatches,
@@ -661,15 +754,25 @@ function check(
       nextRefreshAfter: b.nextRefreshAfter,
     }))
     .sort((a, b) => a.matchBlockId.localeCompare(b.matchBlockId));
-  const actualDecisions = [...((read("decisionFields") as typeof expectedDecisions) ?? [])].sort(
-    (a, b) => a.matchBlockId.localeCompare(b.matchBlockId),
+  const actualDecisions = [
+    ...((read("decisionFields") as typeof expectedDecisions) ?? []),
+  ].sort((a, b) => a.matchBlockId.localeCompare(b.matchBlockId));
+  const decisionCmp = differs(
+    "decisionFields",
+    "unknown time",
+    actualDecisions,
+    expectedDecisions,
   );
-  const decisionCmp = differs("decisionFields", "unknown time", actualDecisions, expectedDecisions);
   if (decisionCmp) {
     return decisionCmp;
   }
 
-  const dueCmp = differs("dueCount", "refresh windows", read("dueCount"), expected.dueCount);
+  const dueCmp = differs(
+    "dueCount",
+    "refresh windows",
+    read("dueCount"),
+    expected.dueCount,
+  );
   if (dueCmp) {
     return dueCmp;
   }
@@ -692,11 +795,15 @@ function check(
   } else {
     // With no preference, which ranking-due block represents a league is open.
     const expectedLeagues = new Set(
-      expected.blocks.filter((b) => b.shouldRefreshRankings).map((b) => b.leagueUuid),
+      expected.blocks
+        .filter((b) => b.shouldRefreshRankings)
+        .map((b) => b.leagueUuid),
     );
     const seen = new Set<string>();
     for (const uuids of actualRanking ?? []) {
-      const block = expected.blocks.find((b) => partitionKey(b.matchUuids) === partitionKey(uuids));
+      const block = expected.blocks.find(
+        (b) => partitionKey(b.matchUuids) === partitionKey(uuids),
+      );
       if (!block?.shouldRefreshRankings) {
         return {
           kind: "violation",
@@ -724,7 +831,10 @@ function check(
           checkpoint: "rankingPick",
           difference: `missing ranking pick for ${league}`,
           law: "ranking pick",
-          values: { actual: actualRanking, expected: expected.rankingPickUuids },
+          values: {
+            actual: actualRanking,
+            expected: expected.rankingPickUuids,
+          },
         };
       }
     }
@@ -781,7 +891,11 @@ function calibrationCorrupt(
   trace: ReadonlyArray<Observation>,
 ): ReadonlyArray<Observation> | undefined {
   return trace.map((o) => {
-    if (o.checkpoint === "partition" && Array.isArray(o.value) && o.value.length > 0) {
+    if (
+      o.checkpoint === "partition" &&
+      Array.isArray(o.value) &&
+      o.value.length > 0
+    ) {
       const copy = structuredClone(o.value) as BlockExpected[];
       const first = copy[0];
       if (first) {
@@ -934,7 +1048,10 @@ oracleProperty({
         name: "drop-missing-date",
         enters: ["dropped-incomplete", "active-window"],
         build: (): History => ({
-          matches: [baseMatch({ uuid: "m0" }), baseMatch({ uuid: "m1", omitDate: true })],
+          matches: [
+            baseMatch({ uuid: "m0" }),
+            baseMatch({ uuid: "m1", omitDate: true }),
+          ],
           nowOffsetMinutes: 30,
           preferIndex: -1,
           preferAll: false,
@@ -944,7 +1061,10 @@ oracleProperty({
         name: "drop-missing-league",
         enters: ["dropped-incomplete", "active-window"],
         build: (): History => ({
-          matches: [baseMatch({ uuid: "m0" }), baseMatch({ uuid: "m1", league: null })],
+          matches: [
+            baseMatch({ uuid: "m0" }),
+            baseMatch({ uuid: "m1", league: null }),
+          ],
           nowOffsetMinutes: 30,
           preferIndex: -1,
           preferAll: false,

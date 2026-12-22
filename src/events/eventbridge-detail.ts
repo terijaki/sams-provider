@@ -7,7 +7,9 @@ export function eventBridgeDetail(
   additionalClubUuids: readonly string[] = [],
 ): string {
   const clubUuids = [
-    ...new Set([...clubUuidsForEvent(event), ...additionalClubUuids].filter(Boolean)),
+    ...new Set(
+      [...clubUuidsForEvent(event), ...additionalClubUuids].filter(Boolean),
+    ),
   ];
   if (clubUuids.length === 0) {
     return JSON.stringify(event);

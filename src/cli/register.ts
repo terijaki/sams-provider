@@ -1,4 +1,8 @@
-import { PutParameterCommand, GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
+import {
+  PutParameterCommand,
+  GetParameterCommand,
+  SSMClient,
+} from "@aws-sdk/client-ssm";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import {
@@ -58,7 +62,9 @@ function readFlag(argv: string[], name: string): string | undefined {
   return argv[index + 1];
 }
 
-export function parseRegisterEnvironment(value: string | undefined): ProviderEnvironment {
+export function parseRegisterEnvironment(
+  value: string | undefined,
+): ProviderEnvironment {
   const environment = value ?? DEFAULT_REGISTER_ENVIRONMENT;
   if (environment === "dev" || environment === "prod") {
     return environment;
@@ -91,7 +97,10 @@ export function queueAccountId(queueArn: string): string | undefined {
   return match?.[1];
 }
 
-export function assertConsumerQueueArn(queueArn: string, accountId: string): void {
+export function assertConsumerQueueArn(
+  queueArn: string,
+  accountId: string,
+): void {
   const match = /^arn:aws:sqs:([^:]+):(\d{12}):.+$/.exec(queueArn);
   if (!match) {
     throw new Error(`Invalid SQS queue ARN: ${queueArn}`);
@@ -102,11 +111,16 @@ export function assertConsumerQueueArn(queueArn: string, accountId: string): voi
     throw new Error(`Queue ARN region must be ${AWS.region}, got ${region}`);
   }
   if (account !== accountId) {
-    throw new Error(`Queue ARN account ${account} does not match --account ${accountId}`);
+    throw new Error(
+      `Queue ARN account ${account} does not match --account ${accountId}`,
+    );
   }
 }
 
-export function isCrossAccountQueue(queueArn: string, environment: ProviderEnvironment): boolean {
+export function isCrossAccountQueue(
+  queueArn: string,
+  environment: ProviderEnvironment,
+): boolean {
   const accountId = queueAccountId(queueArn);
   if (!accountId) {
     throw new Error(`Invalid SQS queue ARN: ${queueArn}`);
@@ -114,11 +128,18 @@ export function isCrossAccountQueue(queueArn: string, environment: ProviderEnvir
   return accountId !== AWS.accounts[environment];
 }
 
-export function clubUuidsForConsumer(clubs: ClubSubscription[], consumerId: string): string[] {
-  return clubs.filter((club) => club.consumerIds.includes(consumerId)).map((club) => club.uuid);
+export function clubUuidsForConsumer(
+  clubs: ClubSubscription[],
+  consumerId: string,
+): string[] {
+  return clubs
+    .filter((club) => club.consumerIds.includes(consumerId))
+    .map((club) => club.uuid);
 }
 
-export function buildConsumerEventPattern(clubUuids: string[]): Record<string, unknown> {
+export function buildConsumerEventPattern(
+  clubUuids: string[],
+): Record<string, unknown> {
   return {
     source: ["sams-provider"],
     detail: {
@@ -133,7 +154,9 @@ export async function registerConsumer(args: RegisterArgs): Promise<{
 }> {
   const environment = parseRegisterEnvironment(args.environment);
   const tableName = args.tableName ?? computeSamsDataTableName(environment, "");
-  const documentClient = DynamoDBDocumentClient.from(new DynamoDBClient({ region: AWS.region }));
+  const documentClient = DynamoDBDocumentClient.from(
+    new DynamoDBClient({ region: AWS.region }),
+  );
   const clubsRepo = new SamsClubsRepository(documentClient, tableName);
 
   const ssm = new SSMClient({ region: AWS.region });
@@ -142,9 +165,11 @@ export async function registerConsumer(args: RegisterArgs): Promise<{
     nameOrUuid: args.club,
   });
   const consumerId =
-    args.consumerId ?? `${slugify(args.club)}-${environment}`.replace(/[^a-z0-9-]/g, "-");
+    args.consumerId ??
+    `${slugify(args.club)}-${environment}`.replace(/[^a-z0-9-]/g, "-");
   const queueArn =
-    args.queueArn ?? `arn:aws:sqs:${AWS.region}:${args.account}:${CONSUMER_QUEUE_NAME}`;
+    args.queueArn ??
+    `arn:aws:sqs:${AWS.region}:${args.account}:${CONSUMER_QUEUE_NAME}`;
   assertConsumerQueueArn(queueArn, args.account);
 
   const consumer = consumerConfigSchema.parse({
@@ -172,7 +197,9 @@ export async function registerConsumer(args: RegisterArgs): Promise<{
   }
 
   const consumers = await readConsumers(ssm, environment);
-  const existingConsumerIndex = consumers.findIndex((item) => item.id === consumer.id);
+  const existingConsumerIndex = consumers.findIndex(
+    (item) => item.id === consumer.id,
+  );
   if (existingConsumerIndex >= 0) {
     consumers[existingConsumerIndex] = consumer;
   } else {
@@ -180,7 +207,11 @@ export async function registerConsumer(args: RegisterArgs): Promise<{
   }
 
   await putJson(ssm, ssmParameterPath(environment, "sync/clubs"), clubs);
-  await putJson(ssm, ssmParameterPath(environment, "sync/consumers"), consumers);
+  await putJson(
+    ssm,
+    ssmParameterPath(environment, "sync/consumers"),
+    consumers,
+  );
   await upsertClubStub({ clubsRepo, club: resolvedClub });
   await upsertEventBridgeTargets({
     environment,
@@ -213,7 +244,9 @@ export async function resolveClub(args: {
   }
 
   const wanted = slugify(args.nameOrUuid);
-  const matches = (await args.clubsRepo.listAll()).filter((club) => club.nameSlug === wanted);
+  const matches = (await args.clubsRepo.listAll()).filter(
+    (club) => club.nameSlug === wanted,
+  );
 
   if (matches.length === 0) {
     throw new Error(
@@ -227,7 +260,9 @@ export async function resolveClub(args: {
           `${item.name} (${item.sportsclubUuid}, ${item.associationName ?? "unknown association"})`,
       )
       .join("; ");
-    throw new Error(`Club "${args.nameOrUuid}" is ambiguous (${details}). Pass the club UUID.`);
+    throw new Error(
+      `Club "${args.nameOrUuid}" is ambiguous (${details}). Pass the club UUID.`,
+    );
   }
   const match = matches[0];
   if (!match) {
@@ -255,22 +290,38 @@ async function upsertClubStub(args: {
     sportsclubUuid: args.club.uuid,
     name: args.club.name,
     nameSlug: slugify(args.club.name),
-    ...(args.club.associationUuid ? { associationUuid: args.club.associationUuid } : {}),
-    ...(args.club.associationName ? { associationName: args.club.associationName } : {}),
+    ...(args.club.associationUuid
+      ? { associationUuid: args.club.associationUuid }
+      : {}),
+    ...(args.club.associationName
+      ? { associationName: args.club.associationName }
+      : {}),
     ttl: unixTtlFromNow(SAMS_ENTITY_TTL_DAYS),
   });
 }
 
-async function readClubs(ssm: SSMClient, environment: string): Promise<ClubSubscription[]> {
-  const parsed = await readJson(ssm, ssmParameterPath(environment, "sync/clubs"));
+async function readClubs(
+  ssm: SSMClient,
+  environment: string,
+): Promise<ClubSubscription[]> {
+  const parsed = await readJson(
+    ssm,
+    ssmParameterPath(environment, "sync/clubs"),
+  );
   if (!Array.isArray(parsed)) {
     return [];
   }
   return parsed.map((item) => clubSubscriptionSchema.parse(item));
 }
 
-async function readConsumers(ssm: SSMClient, environment: string): Promise<ConsumerConfig[]> {
-  const parsed = await readJson(ssm, ssmParameterPath(environment, "sync/consumers"));
+async function readConsumers(
+  ssm: SSMClient,
+  environment: string,
+): Promise<ConsumerConfig[]> {
+  const parsed = await readJson(
+    ssm,
+    ssmParameterPath(environment, "sync/consumers"),
+  );
   if (!Array.isArray(parsed)) {
     return [];
   }
@@ -286,7 +337,11 @@ async function readJson(ssm: SSMClient, name: string): Promise<unknown> {
   }
 }
 
-async function putJson(ssm: SSMClient, name: string, value: unknown): Promise<void> {
+async function putJson(
+  ssm: SSMClient,
+  name: string,
+  value: unknown,
+): Promise<void> {
   await ssm.send(
     new PutParameterCommand({
       Name: name,
@@ -309,11 +364,15 @@ async function upsertEventBridgeTargets(args: {
   const ruleName = `sams-provider-${args.consumer.id}`;
   const clubUuids = clubUuidsForConsumer(args.clubs, args.consumer.id);
   if (clubUuids.length === 0) {
-    throw new Error(`No club subscriptions found for consumer ${args.consumer.id}`);
+    throw new Error(
+      `No club subscriptions found for consumer ${args.consumer.id}`,
+    );
   }
   const target: Target = { Id: args.consumer.id, Arn: args.consumer.queueArn };
   if (isCrossAccountQueue(args.consumer.queueArn, args.environment)) {
-    const roleArn = args.deliveryRoleArn ?? (await readDeliveryRoleArn(args.ssm, args.environment));
+    const roleArn =
+      args.deliveryRoleArn ??
+      (await readDeliveryRoleArn(args.ssm, args.environment));
     if (!roleArn) {
       throw new Error(
         `Cross-account SQS target ${args.consumer.queueArn} requires an EventBridge delivery role. Deploy EventStack (writes ${ssmParameterPath(args.environment, "sync/event-delivery-role-arn")}) or pass --delivery-role-arn.`,

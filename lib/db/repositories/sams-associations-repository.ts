@@ -36,7 +36,11 @@ export class SamsAssociationsRepository {
       { maxPages: Infinity },
     );
     return (Items ?? []).map((item) =>
-      parseWithSchema(samsAssociationSchema, item, "Failed to parse SAMS association"),
+      parseWithSchema(
+        samsAssociationSchema,
+        item,
+        "Failed to parse SAMS association",
+      ),
     );
   }
 

@@ -41,8 +41,16 @@ export function resolveClubLogo(args: {
 }
 
 /** Prefer magic bytes over misleading file extensions or SAMS content-type headers. */
-export function sniffImageContentType(body: Buffer, headerValue?: string | null): string {
-  if (body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff) {
+export function sniffImageContentType(
+  body: Buffer,
+  headerValue?: string | null,
+): string {
+  if (
+    body.length >= 3 &&
+    body[0] === 0xff &&
+    body[1] === 0xd8 &&
+    body[2] === 0xff
+  ) {
     return "image/jpeg";
   }
   if (
@@ -88,7 +96,10 @@ export function publicLogoUrl(args: {
   return args.fallbackImageLink ?? null;
 }
 
-export function logoObjectKey(sportsclubUuid: string, contentType: string): string {
+export function logoObjectKey(
+  sportsclubUuid: string,
+  contentType: string,
+): string {
   const ext = contentType.includes("jpeg")
     ? "jpg"
     : contentType.includes("gif")

@@ -7,10 +7,18 @@ import {
   subtractDaysUtc,
 } from "../date/wall-clock";
 import type { ClubSubscription } from "../config/schema";
-import { createEventEnvelope, SamsEventType, type SamsEvent } from "../events/schemas";
+import {
+  createEventEnvelope,
+  SamsEventType,
+  type SamsEvent,
+} from "../events/schemas";
 import { publicLogoUrl } from "../logos/preserve";
 import { toClubProjection, type ClubRecord } from "./club-season-teams";
-import { toMatchProjection, type MatchBlockRepos, type SamsLeagueMatch } from "./match-block";
+import {
+  toMatchProjection,
+  type MatchBlockRepos,
+  type SamsLeagueMatch,
+} from "./match-block";
 import type { ClubMatchScheduleProjection, MatchProjection } from "./types";
 
 const SCHEDULE_LOOKBACK_DAYS = 14;
@@ -26,7 +34,10 @@ export function isClubScheduleWindow(args: {
     return false;
   }
   const now = args.now ?? new Date();
-  const start = parseBerlinMatchWallClock(args.match.date, args.match.time ?? "00:00");
+  const start = parseBerlinMatchWallClock(
+    args.match.date,
+    args.match.time ?? "00:00",
+  );
   const windowStart = subtractDaysUtc(now, SCHEDULE_LOOKBACK_DAYS);
   const windowEnd = addDaysUtc(now, SCHEDULE_LOOKAHEAD_DAYS);
   return !isBefore(start, windowStart) && !isAfter(start, windowEnd);
@@ -42,14 +53,21 @@ export function selectStoredClubScheduleMatches(args: {
   const windowMode = args.windowMode ?? "rolling";
   return args.storedMatches
     .filter((match) => match.sportsclubUuids.includes(args.clubUuid))
-    .filter((match) => !match.seasonUuid || match.seasonUuid === args.seasonUuid)
+    .filter(
+      (match) => !match.seasonUuid || match.seasonUuid === args.seasonUuid,
+    )
     .filter((match) =>
-      windowMode === "fullSeason" ? true : isClubScheduleWindow({ match, now: args.now }),
+      windowMode === "fullSeason"
+        ? true
+        : isClubScheduleWindow({ match, now: args.now }),
     )
     .sort(compareStoredMatches);
 }
 
-export function compareMatchProjections(a: MatchProjection, b: MatchProjection): number {
+export function compareMatchProjections(
+  a: MatchProjection,
+  b: MatchProjection,
+): number {
   const dateCompare = (a.date ?? "").localeCompare(b.date ?? "");
   if (dateCompare !== 0) {
     return dateCompare;
@@ -88,8 +106,12 @@ export async function buildClubMatchScheduleEvents(args: {
   now?: Date;
 }): Promise<SamsEvent[]> {
   const storedClubs = await args.repos.clubs.listAll();
-  const clubByUuid = new Map(storedClubs.map((club) => [club.sportsclubUuid, club]));
-  const subscriptionByUuid = new Map(args.clubs.map((club) => [club.uuid, club]));
+  const clubByUuid = new Map(
+    storedClubs.map((club) => [club.sportsclubUuid, club]),
+  );
+  const subscriptionByUuid = new Map(
+    args.clubs.map((club) => [club.uuid, club]),
+  );
   const events: SamsEvent[] = [];
 
   for (const clubUuid of args.clubUuids) {
@@ -145,8 +167,12 @@ function normalizeStoredMatches(args: {
     const match: SamsLeagueMatch = {
       ...parsed,
       ...(stored.series ? { series: stored.series } : {}),
-      ...(stored.competitionUuid ? { competitionUuid: stored.competitionUuid } : {}),
-      ...(stored.competitionName ? { competitionName: stored.competitionName } : {}),
+      ...(stored.competitionUuid
+        ? { competitionUuid: stored.competitionUuid }
+        : {}),
+      ...(stored.competitionName
+        ? { competitionName: stored.competitionName }
+        : {}),
       ...(stored.leagueUuid ? { leagueUuid: stored.leagueUuid } : {}),
       ...(stored.seasonUuid ? { seasonUuid: stored.seasonUuid } : {}),
     };
@@ -162,7 +188,10 @@ function normalizeStoredMatches(args: {
   return normalized;
 }
 
-function toClubRecord(club: SamsClubInput, publicLogoBaseUrl: string): ClubRecord {
+function toClubRecord(
+  club: SamsClubInput,
+  publicLogoBaseUrl: string,
+): ClubRecord {
   return {
     sportsclubUuid: club.sportsclubUuid,
     name: club.name,

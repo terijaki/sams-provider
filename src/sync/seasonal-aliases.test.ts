@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { SamsTeamInput } from "@lib/db/schemas";
 import {
@@ -30,7 +30,9 @@ function team(overrides: Partial<SamsTeamInput> = {}): SamsTeamInput {
   };
 }
 
-function repos(seed: SamsTeamInput[]): TeamAliasRepos & { teamsList: SamsTeamInput[] } {
+function repos(
+  seed: SamsTeamInput[],
+): TeamAliasRepos & { teamsList: SamsTeamInput[] } {
   const teams = [...seed];
   return {
     teamsList: teams,
@@ -64,7 +66,11 @@ describe("seasonal aliases", () => {
     });
 
     expect(updated?.seasonalAliases).toEqual([
-      { uuid: "cup-team-1", seasonUuid: "season-1", competitionUuid: "competition-1" },
+      {
+        uuid: "cup-team-1",
+        seasonUuid: "season-1",
+        competitionUuid: "competition-1",
+      },
     ]);
   });
 

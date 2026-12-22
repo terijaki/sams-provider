@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vite-plus/test";
-import { parseFullSyncArgs, runFullSync, syncFunctionName, type FullSyncDeps } from "./full-sync";
+import { describe, expect, it } from "vitest";
+import {
+  parseFullSyncArgs,
+  runFullSync,
+  syncFunctionName,
+  type FullSyncDeps,
+} from "./full-sync";
 
 describe("parseFullSyncArgs", () => {
   it("defaults to prod with all jobs enabled", () => {
@@ -42,13 +47,18 @@ describe("parseFullSyncArgs", () => {
 describe("syncFunctionName", () => {
   it("builds prod and dev names", () => {
     expect(syncFunctionName("teams-sync", "prod")).toBe("sp-teams-sync-prod");
-    expect(syncFunctionName("match-refresh", "dev")).toBe("sp-match-refresh-dev");
+    expect(syncFunctionName("match-refresh", "dev")).toBe(
+      "sp-match-refresh-dev",
+    );
   });
 });
 
 describe("runFullSync", () => {
   it("invokes clubs, waits, then teams and match snapshot", async () => {
-    const invokes: Array<{ functionName: string; payload: Record<string, unknown> }> = [];
+    const invokes: Array<{
+      functionName: string;
+      payload: Record<string, unknown>;
+    }> = [];
     const parameters: string[] = [];
     const sleeps: number[] = [];
     const logs: string[] = [];

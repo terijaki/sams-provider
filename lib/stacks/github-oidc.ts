@@ -43,7 +43,9 @@ export class GitHubOidcStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: GitHubOidcStackProps) {
     super(scope, id, props);
 
-    const githubEnvironment = parseGitHubEnvironment(props?.stackProps?.environment);
+    const githubEnvironment = parseGitHubEnvironment(
+      props?.stackProps?.environment,
+    );
 
     const provider = githubOidcProvider(this);
 
@@ -63,14 +65,19 @@ export class GitHubOidcStack extends cdk.Stack {
     });
 
     for (const policyName of GITHUB_ACTIONS_MANAGED_POLICIES) {
-      this.role.addManagedPolicy(iam.ManagedPolicy.fromAwsManagedPolicyName(policyName));
+      this.role.addManagedPolicy(
+        iam.ManagedPolicy.fromAwsManagedPolicyName(policyName),
+      );
     }
 
     this.role.addToPolicy(
       new iam.PolicyStatement({
         sid: "AssumeCdkBootstrapRoles",
         actions: ["sts:AssumeRole", "sts:TagSession"],
-        resources: cdkBootstrapRoleArns(cdk.Stack.of(this).account, cdk.Stack.of(this).region),
+        resources: cdkBootstrapRoleArns(
+          cdk.Stack.of(this).account,
+          cdk.Stack.of(this).region,
+        ),
       }),
     );
 
@@ -84,7 +91,11 @@ export class GitHubOidcStack extends cdk.Stack {
 function githubOidcProvider(scope: Construct): iam.IOpenIdConnectProvider {
   const existingArn = process.env.GITHUB_OIDC_PROVIDER_ARN?.trim();
   if (existingArn) {
-    return iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(scope, "GitHubOidc", existingArn);
+    return iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(
+      scope,
+      "GitHubOidc",
+      existingArn,
+    );
   }
 
   return new iam.OpenIdConnectProvider(scope, "GitHubOidc", {

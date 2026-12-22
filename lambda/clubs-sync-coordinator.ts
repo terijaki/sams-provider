@@ -14,7 +14,10 @@ import {
 import { createSamsRepositories } from "@lib/db/repositories/create-sams-repositories";
 import { parseLambdaEnv } from "./utils/env";
 import { wrapLambdaHandler } from "./utils/sentry";
-import { createDynamoDocClient, createLambdaResources } from "./utils/resources";
+import {
+  createDynamoDocClient,
+  createLambdaResources,
+} from "./utils/resources";
 import { ClubsSyncCoordinatorEnvironmentSchema } from "./types";
 
 const { logger } = createLambdaResources("clubs-sync-coordinator");
@@ -46,7 +49,9 @@ const lambdaHandler = async () => {
     });
 
     if (associations.length === 0) {
-      logger.info("No associations in DynamoDB index; skipping club worker fan-out (dev)");
+      logger.info(
+        "No associations in DynamoDB index; skipping club worker fan-out (dev)",
+      );
     }
 
     await fanOutClubsSyncWorkers({

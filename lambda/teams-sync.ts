@@ -8,7 +8,10 @@ import { getSamsClient } from "@utils/sams-client";
 import { createSamsRepositories } from "@lib/db/repositories/create-sams-repositories";
 import { parseLambdaEnv } from "./utils/env";
 import { wrapLambdaHandler } from "./utils/sentry";
-import { createDynamoDocClient, createLambdaResources } from "./utils/resources";
+import {
+  createDynamoDocClient,
+  createLambdaResources,
+} from "./utils/resources";
 import { SyncLambdaEnvironmentSchema } from "./types";
 
 const { logger } = createLambdaResources("teams-sync");

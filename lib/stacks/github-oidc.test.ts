@@ -1,6 +1,6 @@
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { GitHubOidcStack } from "./github-oidc";
 import { GITHUB, githubActionsOidcTrustSubjects } from "@utils/github-oidc";
 
@@ -23,7 +23,8 @@ describe("GitHubOidcStack", () => {
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
               },
               StringLike: {
-                "token.actions.githubusercontent.com:sub": githubActionsOidcTrustSubjects("prod"),
+                "token.actions.githubusercontent.com:sub":
+                  githubActionsOidcTrustSubjects("prod"),
               },
             },
           }),
@@ -42,8 +43,12 @@ describe("GitHubOidcStack", () => {
     const documents = Object.values(roles).map((resource) =>
       JSON.stringify(resource.Properties?.AssumeRolePolicyDocument ?? {}),
     );
-    expect(documents.some((document) => document.includes("environment:dev"))).toBe(true);
-    expect(documents.some((document) => document.includes("environment:prod"))).toBe(false);
+    expect(
+      documents.some((document) => document.includes("environment:dev")),
+    ).toBe(true);
+    expect(
+      documents.some((document) => document.includes("environment:prod")),
+    ).toBe(false);
   });
 
   it("allows assuming CDK bootstrap deploy and asset roles", () => {

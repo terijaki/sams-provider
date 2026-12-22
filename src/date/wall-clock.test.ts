@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import {
   addDaysUtc,
   addMinutes,
@@ -14,7 +14,9 @@ import {
   subtractDaysUtc,
 } from "./wall-clock";
 
-const TZ_SMOKE_SCRIPT = fileURLToPath(new URL("./wall-clock-tz-smoke.ts", import.meta.url));
+const TZ_SMOKE_SCRIPT = fileURLToPath(
+  new URL("./wall-clock-tz-smoke.ts", import.meta.url),
+);
 
 describe("Europe/Berlin match wall-clock", () => {
   it.each([
@@ -52,10 +54,12 @@ describe("Europe/Berlin match wall-clock", () => {
     expect(parseBerlinMatchWallClock("2026-08-27", "9:00").toISOString()).toBe(
       "2026-08-27T07:00:00.000Z",
     );
-    expect(parseBerlinMatchWallClock("2026-08-27", "14:00:30").toISOString()).toBe(
-      "2026-08-27T12:00:30.000Z",
+    expect(
+      parseBerlinMatchWallClock("2026-08-27", "14:00:30").toISOString(),
+    ).toBe("2026-08-27T12:00:30.000Z");
+    expect(parseBerlinMatchWallClock("2026-08-27").toISOString()).toBe(
+      "2026-08-26T22:00:00.000Z",
     );
-    expect(parseBerlinMatchWallClock("2026-08-27").toISOString()).toBe("2026-08-26T22:00:00.000Z");
   });
 
   it("returns invalid dates for malformed SAMS input without throwing", () => {
@@ -63,8 +67,12 @@ describe("Europe/Berlin match wall-clock", () => {
       const parsed = parseBerlinMatchWallClock(date, "14:00");
       expect(isInvalidDate(parsed)).toBe(true);
     }
-    expect(isInvalidDate(parseBerlinMatchWallClock("2026-08-27", "25:00"))).toBe(true);
-    expect(isInvalidDate(parseBerlinMatchWallClock("2026-08-27", "14:60"))).toBe(true);
+    expect(
+      isInvalidDate(parseBerlinMatchWallClock("2026-08-27", "25:00")),
+    ).toBe(true);
+    expect(
+      isInvalidDate(parseBerlinMatchWallClock("2026-08-27", "14:60")),
+    ).toBe(true);
   });
 
   it.each([
@@ -80,8 +88,12 @@ describe("Europe/Berlin match wall-clock", () => {
   });
 
   it("throws RangeError from berlinMatchWallClockToIso on invalid input", () => {
-    expect(() => berlinMatchWallClockToIso("08-27-2026", "14:00")).toThrow(RangeError);
-    expect(() => berlinMatchWallClockToIso("08-27-2026", "14:00")).toThrow(/Invalid time value/);
+    expect(() => berlinMatchWallClockToIso("08-27-2026", "14:00")).toThrow(
+      RangeError,
+    );
+    expect(() => berlinMatchWallClockToIso("08-27-2026", "14:00")).toThrow(
+      /Invalid time value/,
+    );
   });
 
   it("parses ISO instants without throwing on invalid values", () => {
@@ -92,8 +104,12 @@ describe("Europe/Berlin match wall-clock", () => {
 
   it("adds and subtracts whole UTC days across month boundaries", () => {
     const anchor = parseIsoInstant("2026-01-31T12:00:00.000Z");
-    expect(addDaysUtc(anchor, 1).toISOString()).toBe("2026-02-01T12:00:00.000Z");
-    expect(subtractDaysUtc(anchor, 31).toISOString()).toBe("2025-12-31T12:00:00.000Z");
+    expect(addDaysUtc(anchor, 1).toISOString()).toBe(
+      "2026-02-01T12:00:00.000Z",
+    );
+    expect(subtractDaysUtc(anchor, 31).toISOString()).toBe(
+      "2025-12-31T12:00:00.000Z",
+    );
   });
 
   it("adds minutes and computes signed minute differences", () => {

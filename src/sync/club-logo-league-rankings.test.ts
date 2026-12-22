@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { SamsTeamInput } from "@lib/db/schemas";
 import { InMemoryEventPublisher } from "../events/publisher";
@@ -11,7 +11,9 @@ import {
 
 const now = "2026-08-27T12:00:00.000Z";
 
-function team(overrides: Partial<SamsTeamInput> & Pick<SamsTeamInput, "uuid">): SamsTeamInput {
+function team(
+  overrides: Partial<SamsTeamInput> & Pick<SamsTeamInput, "uuid">,
+): SamsTeamInput {
   return {
     type: "team",
     name: "Example Team",
@@ -34,9 +36,21 @@ function team(overrides: Partial<SamsTeamInput> & Pick<SamsTeamInput, "uuid">): 
 describe("leagueUuidsForLogoChanges", () => {
   it("returns leagues where a registered club shares the competition", () => {
     const teams = [
-      team({ uuid: "team-1", sportsclubUuid: "club-opponent", leagueUuid: "league-1" }),
-      team({ uuid: "team-2", sportsclubUuid: "club-registered", leagueUuid: "league-1" }),
-      team({ uuid: "team-3", sportsclubUuid: "club-other", leagueUuid: "league-2" }),
+      team({
+        uuid: "team-1",
+        sportsclubUuid: "club-opponent",
+        leagueUuid: "league-1",
+      }),
+      team({
+        uuid: "team-2",
+        sportsclubUuid: "club-registered",
+        leagueUuid: "league-1",
+      }),
+      team({
+        uuid: "team-3",
+        sportsclubUuid: "club-other",
+        leagueUuid: "league-2",
+      }),
     ];
     expect(
       leagueUuidsForLogoChanges({
@@ -163,10 +177,26 @@ describe("publishLeagueRankingsForLogoChanges", () => {
       repos: {
         teams: {
           listAll: async () => [
-            team({ uuid: "team-a1", sportsclubUuid: "club-opponent", leagueUuid: "league-bad" }),
-            team({ uuid: "team-a2", sportsclubUuid: "club-registered", leagueUuid: "league-bad" }),
-            team({ uuid: "team-b1", sportsclubUuid: "club-opponent", leagueUuid: "league-good" }),
-            team({ uuid: "team-b2", sportsclubUuid: "club-registered", leagueUuid: "league-good" }),
+            team({
+              uuid: "team-a1",
+              sportsclubUuid: "club-opponent",
+              leagueUuid: "league-bad",
+            }),
+            team({
+              uuid: "team-a2",
+              sportsclubUuid: "club-registered",
+              leagueUuid: "league-bad",
+            }),
+            team({
+              uuid: "team-b1",
+              sportsclubUuid: "club-opponent",
+              leagueUuid: "league-good",
+            }),
+            team({
+              uuid: "team-b2",
+              sportsclubUuid: "club-registered",
+              leagueUuid: "league-good",
+            }),
           ],
           upsert: async (input) => team({ ...input, uuid: input.uuid }),
         },

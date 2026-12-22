@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import {
   assertConsumerQueueArn,
   buildConsumerEventPattern,
@@ -33,17 +33,26 @@ describe("parseRegisterEnvironment", () => {
 describe("parseRegisterArgs", () => {
   it("requires club and account", () => {
     expect(() => parseRegisterArgs([])).toThrow(REGISTER_USAGE);
-    expect(() => parseRegisterArgs(["--club", "Example Club"])).toThrow(REGISTER_USAGE);
-  });
-
-  it("requires a 12-digit account id", () => {
-    expect(() => parseRegisterArgs(["--club", "Example Club", "--account", "123"])).toThrow(
-      "--account must be a 12-digit AWS account ID",
+    expect(() => parseRegisterArgs(["--club", "Example Club"])).toThrow(
+      REGISTER_USAGE,
     );
   });
 
+  it("requires a 12-digit account id", () => {
+    expect(() =>
+      parseRegisterArgs(["--club", "Example Club", "--account", "123"]),
+    ).toThrow("--account must be a 12-digit AWS account ID");
+  });
+
   it("defaults environment to prod and leaves optional flags unset", () => {
-    expect(parseRegisterArgs(["--club", "Example Club", "--account", "123456789012"])).toEqual({
+    expect(
+      parseRegisterArgs([
+        "--club",
+        "Example Club",
+        "--account",
+        "123456789012",
+      ]),
+    ).toEqual({
       club: "Example Club",
       account: "123456789012",
       consumerId: undefined,
@@ -86,9 +95,11 @@ describe("assertConsumerQueueArn", () => {
 
 describe("queueAccountId", () => {
   it("extracts the account id from an SQS ARN", () => {
-    expect(queueAccountId("arn:aws:sqs:eu-central-1:883425316554:sams-provider-events-prod")).toBe(
-      "883425316554",
-    );
+    expect(
+      queueAccountId(
+        "arn:aws:sqs:eu-central-1:883425316554:sams-provider-events-prod",
+      ),
+    ).toBe("883425316554");
   });
 });
 
@@ -104,7 +115,10 @@ describe("isCrossAccountQueue", () => {
 
   it("returns false when the queue is in the provider account", () => {
     expect(
-      isCrossAccountQueue("arn:aws:sqs:eu-central-1:550271577754:sams-provider-events", "prod"),
+      isCrossAccountQueue(
+        "arn:aws:sqs:eu-central-1:550271577754:sams-provider-events",
+        "prod",
+      ),
     ).toBe(false);
   });
 });
@@ -126,7 +140,11 @@ describe("clubUuidsForConsumer", () => {
       clubUuidsForConsumer(
         [
           { uuid: "club-1", name: "One", consumerIds: ["consumer-a"] },
-          { uuid: "club-2", name: "Two", consumerIds: ["consumer-a", "consumer-b"] },
+          {
+            uuid: "club-2",
+            name: "Two",
+            consumerIds: ["consumer-a", "consumer-b"],
+          },
           { uuid: "club-3", name: "Three", consumerIds: ["consumer-b"] },
         ],
         "consumer-a",

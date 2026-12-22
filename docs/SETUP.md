@@ -4,12 +4,12 @@ Local toolchain, AWS accounts, and CI for people who operate this repository. Co
 
 ## Prerequisites
 
-- [Vite+](https://viteplus.dev/) — installs Bun automatically if absent
+- [Bun 1.5.0](https://bun.com/) (`packageManager: bun@1.5.0`)
 - [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
-- [AWS CDK](https://docs.aws.amazon.com/cdk/v2/guide/getting-started.html)
+- [AWS CDK](https://docs.aws.amazon.com/cdk/v2/guide/getting-started.html) (via `bunx cdk` / package scripts)
 
 ```sh
-vp install
+bun install
 ```
 
 Create `.env.local` at the repo root for local CLI use:
@@ -41,10 +41,10 @@ Do this **locally** in each account. GitHub Actions cannot create its own role.
 
 ```sh
 # Dev account
-varlock run -- vp run cdk:deploy:shared
+varlock run -- bun run cdk:deploy:shared
 
 # Prod account
-varlock run -- vp run cdk:deploy:shared:prod
+varlock run -- bun run cdk:deploy:shared:prod
 ```
 
 This creates the GitHub OIDC provider (or reuses `GITHUB_OIDC_PROVIDER_ARN` if you set it), IAM role `GitHubActionsCDKRole`, and the account monthly budget. Trust is locked to the GitHub Environment name:
@@ -75,22 +75,22 @@ If the OIDC provider already exists in an account (same URL), deploy with:
 
 ```sh
 GITHUB_OIDC_PROVIDER_ARN="arn:aws:iam::<account>:oidc-provider/token.actions.githubusercontent.com" \
-  varlock run -- vp run cdk:deploy:shared
+  varlock run -- bun run cdk:deploy:shared
 ```
 
 ## Common commands
 
 ```sh
-vp check            # Lint + format + typecheck
-vp test             # Unit tests
-vp run verify       # Full quality gate
+bun lint && bun fmt --check && bun check   # Lint + format + typecheck
+bun run test                               # Unit tests (Vitest)
+bun run verify                             # Full quality gate
 
-varlock run -- vp exec cdk synth
-varlock run -- vp exec cdk diff --all
-varlock run -- vp exec cdk deploy --all --concurrency 4
+varlock run -- bunx cdk synth
+varlock run -- bunx cdk diff --all
+varlock run -- bunx cdk deploy --all --concurrency 4
 
-varlock run -- vp run cdk:deploy:shared       # OIDC + budget (dev account)
-varlock run -- vp run cdk:deploy:shared:prod  # OIDC + budget (prod account)
+varlock run -- bun run cdk:deploy:shared       # OIDC + budget (dev account)
+varlock run -- bun run cdk:deploy:shared:prod  # OIDC + budget (prod account)
 ```
 
 `cdk deploy --all` never includes shared stacks (`GitHubOidcStack`, `BudgetStack`). Destroy workflows must not include them either. Prod CI deploys them in a separate `CDK_STACK_GROUP=shared` step after the app deploy.
@@ -102,15 +102,15 @@ Public consumers file a **Register as a consumer** GitHub issue after deploying 
 Do not ask consumers to point their queue policy at the dev event bus unless they are helping you test. Full process: [`src/cli/README.md`](../src/cli/README.md).
 
 ```sh
-varlock run -- vp run register -- --club "Club Name" --account 123456789012
+varlock run -- bun run register --club "Club Name" --account 123456789012
 ```
 
 ## GitHub CI
 
-| Workflow                | When                                                                 | What                                                                                                                                                                                                                                                                                                                              |
-| ----------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Verify and Deploy`     | Pull request (feature branches), push to `main`, `workflow_dispatch` | **Verify:** `vp check`, `vp test`, `cdk synth` (feature-branch app, prod app, and shared). **Deploy CDK to AWS:** runs only after Verify passes — app stacks to dev on pull requests, app + shared stacks to prod on push to `main`. Uses GitHub Environment `dev` or `prod`. Feature-branch deploys never include shared stacks. |
-| `Destroy Branch Stacks` | PR closed or branch deleted                                          | Destroys app stacks for the feature branch in dev (`cdk destroy --all`). Never touches prod or shared stacks.                                                                                                                                                                                                                     |
+| Workflow                | When                                                                 | What                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Verify and Deploy`     | Pull request (feature branches), push to `main`, `workflow_dispatch` | **Verify:** `bun lint` / `bun fmt --check` / `bun check`, `bun run test`, `cdk synth` (feature-branch app, prod app, and shared). **Deploy CDK to AWS:** runs only after Verify passes — app stacks to dev on pull requests, app + shared stacks to prod on push to `main`. Uses GitHub Environment `dev` or `prod`. Feature-branch deploys never include shared stacks. |
+| `Destroy Branch Stacks` | PR closed or branch deleted                                          | Destroys app stacks for the feature branch in dev (`cdk destroy --all`). Never touches prod or shared stacks.                                                                                                                                                                                                                                                            |
 
 Feature-branch deploys are isolated by branch slug (stacks, DynamoDB, S3, EventBridge, SSM under `/sams-provider/dev/<branch>/sync/...`). The register CLI writes shared `/sams-provider/{env}/sync/...` paths on the main dev or prod bus (`prod` by default; `dev` for internal tests).
 

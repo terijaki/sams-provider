@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { SamsClubInput, SamsTeamInput } from "@lib/db/schemas";
 import {
@@ -10,7 +10,9 @@ import {
 const publicLogoBaseUrl = "https://cdn.example";
 const now = "2026-08-27T12:00:00.000Z";
 
-function team(overrides: Partial<SamsTeamInput> & Pick<SamsTeamInput, "uuid">): SamsTeamInput {
+function team(
+  overrides: Partial<SamsTeamInput> & Pick<SamsTeamInput, "uuid">,
+): SamsTeamInput {
   return {
     type: "team",
     name: "Example Team",
@@ -142,10 +144,15 @@ describe("league-ranking projection", () => {
 
   it("omits sportsclubUuid when the team cannot be resolved", async () => {
     const entries = await buildLeagueRankingProjection({
-      entries: [{ uuid: "team-missing", teamName: "Unknown Team", rank: 2, points: 8 }],
+      entries: [
+        { uuid: "team-missing", teamName: "Unknown Team", rank: 2, points: 8 },
+      ],
       repos: repos({ teams: [], clubs: [] }),
       sams: {
-        getTeamByUuid: async () => ({ data: undefined, error: { message: "not found" } }),
+        getTeamByUuid: async () => ({
+          data: undefined,
+          error: { message: "not found" },
+        }),
       },
       publicLogoBaseUrl,
       leagueUuid: "league-1",
@@ -222,7 +229,12 @@ describe("league-ranking projection", () => {
       entries: [{ uuid: "team-new", teamName: "Backfilled Team", rank: 5 }],
       repos: repos({
         teams: [],
-        clubs: [club({ sportsclubUuid: "club-2", logoS3Key: "sams-logos/club-2.webp" })],
+        clubs: [
+          club({
+            sportsclubUuid: "club-2",
+            logoS3Key: "sams-logos/club-2.webp",
+          }),
+        ],
         upsertedTeams,
       }),
       sams,
@@ -235,7 +247,9 @@ describe("league-ranking projection", () => {
     expect(upsertedTeams).toHaveLength(1);
     expect(upsertedTeams[0]?.uuid).toBe("team-new");
     expect(entries.entries[0]?.sportsclubUuid).toBe("club-2");
-    expect(entries.entries[0]?.logoUrl).toBe("https://cdn.example/sams-logos/club-2.webp");
+    expect(entries.entries[0]?.logoUrl).toBe(
+      "https://cdn.example/sams-logos/club-2.webp",
+    );
   });
 
   it("omits leagueName and seasonName when read-model metadata is missing", async () => {
@@ -243,7 +257,9 @@ describe("league-ranking projection", () => {
       entries: [{ uuid: "team-1", teamName: "Example Club 1", rank: 1 }],
       repos: {
         teams: {
-          listAll: async () => [team({ uuid: "team-1", name: "Example Club 1" })],
+          listAll: async () => [
+            team({ uuid: "team-1", name: "Example Club 1" }),
+          ],
           upsert: async (input) => team({ ...input, uuid: input.uuid }),
         },
         clubs: { listAll: async () => [] },

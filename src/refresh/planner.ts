@@ -18,7 +18,8 @@ export const MatchRefreshState = {
   settled: "settled",
 } as const;
 
-export type MatchRefreshStateName = (typeof MatchRefreshState)[keyof typeof MatchRefreshState];
+export type MatchRefreshStateName =
+  (typeof MatchRefreshState)[keyof typeof MatchRefreshState];
 
 export type MatchSeriesKind = "league" | "competition";
 
@@ -107,7 +108,10 @@ function asDatedMatch(match: PlannedMatch): DatedMatch | null {
 }
 
 export function buildMatchBlocks(matches: PlannedMatch[]): MatchBlock[] {
-  const groups = new Map<string, { matches: DatedMatch[]; scheduledStart: string }>();
+  const groups = new Map<
+    string,
+    { matches: DatedMatch[]; scheduledStart: string }
+  >();
   for (const match of matches) {
     const dated = asDatedMatch(match);
     if (!dated) {
@@ -125,7 +129,10 @@ export function buildMatchBlocks(matches: PlannedMatch[]): MatchBlock[] {
     if (existing) {
       existing.matches.push(dated);
     } else {
-      groups.set(id, { matches: [dated], scheduledStart: kickoff.scheduledStart });
+      groups.set(id, {
+        matches: [dated],
+        scheduledStart: kickoff.scheduledStart,
+      });
     }
   }
 
@@ -140,14 +147,17 @@ export function buildMatchBlocks(matches: PlannedMatch[]): MatchBlock[] {
     ].sort();
     const competitionName =
       first.series === "competition"
-        ? (grouped.matches.find((match) => match.competitionName)?.competitionName ?? undefined)
+        ? (grouped.matches.find((match) => match.competitionName)
+            ?.competitionName ?? undefined)
         : undefined;
     blocks.push({
       id,
       series: first.series,
       seriesUuid: first.seriesUuid,
       ...(first.series === "league" ? { leagueUuid: first.seriesUuid } : {}),
-      ...(first.series === "competition" ? { competitionUuid: first.seriesUuid } : {}),
+      ...(first.series === "competition"
+        ? { competitionUuid: first.seriesUuid }
+        : {}),
       ...(competitionName ? { competitionName } : {}),
       date: first.date,
       venueKey: first.locationUuid ?? "unknown",
@@ -166,7 +176,12 @@ export function matchBlockId(input: {
   venueKey: string;
   scheduledStart: string;
 }): string {
-  return [input.seriesUuid, input.date, input.venueKey, input.scheduledStart].join("|");
+  return [
+    input.seriesUuid,
+    input.date,
+    input.venueKey,
+    input.scheduledStart,
+  ].join("|");
 }
 
 export function planMatchRefresh(args: {
@@ -182,9 +197,12 @@ export function planMatchRefresh(args: {
   return decisions;
 }
 
-export function dueRefreshDecisions(decisions: RefreshDecision[]): RefreshDecision[] {
+export function dueRefreshDecisions(
+  decisions: RefreshDecision[],
+): RefreshDecision[] {
   return decisions.filter(
-    (decision) => decision.shouldRefreshMatches || decision.shouldRefreshRankings,
+    (decision) =>
+      decision.shouldRefreshMatches || decision.shouldRefreshRankings,
   );
 }
 
@@ -246,10 +264,14 @@ function decideBlock(args: {
     state = MatchRefreshState.preMatchWindow;
     pollIntervalMinutes = args.policy.pollMinutes.preMatch;
   } else if (hoursUntilStart > 0) {
-    state = sequential ? MatchRefreshState.sequentialWindow : MatchRefreshState.activeWindow;
+    state = sequential
+      ? MatchRefreshState.sequentialWindow
+      : MatchRefreshState.activeWindow;
     pollIntervalMinutes = args.policy.pollMinutes.approaching;
   } else if (hoursAfterStart <= activeUntil && !args.block.allHaveResults) {
-    state = sequential ? MatchRefreshState.sequentialWindow : MatchRefreshState.activeWindow;
+    state = sequential
+      ? MatchRefreshState.sequentialWindow
+      : MatchRefreshState.activeWindow;
     pollIntervalMinutes = args.policy.pollMinutes.active;
   } else if (
     args.block.allHaveResults &&
@@ -257,7 +279,10 @@ function decideBlock(args: {
   ) {
     state = MatchRefreshState.recentlyFinished;
     pollIntervalMinutes = args.policy.pollMinutes.recentlyFinished;
-  } else if (args.block.allHaveResults && hoursAfterStart * 60 <= args.policy.settledAfterMinutes) {
+  } else if (
+    args.block.allHaveResults &&
+    hoursAfterStart * 60 <= args.policy.settledAfterMinutes
+  ) {
     state = MatchRefreshState.recentlyFinished;
     pollIntervalMinutes = args.policy.pollMinutes.completedBackoff;
   } else if (args.block.allHaveResults) {
