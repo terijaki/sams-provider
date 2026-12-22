@@ -1,13 +1,17 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { isSamsNotFoundResult } from "./not-found";
 
 describe("isSamsNotFoundResult", () => {
   it("detects HTTP 404 responses", () => {
-    expect(isSamsNotFoundResult({ response: { status: 404 } as Response })).toBe(true);
+    expect(
+      isSamsNotFoundResult({ response: { status: 404 } as Response }),
+    ).toBe(true);
   });
 
   it("detects not-found messages in structured errors", () => {
-    expect(isSamsNotFoundResult({ error: { message: "Team not found" } })).toBe(true);
+    expect(isSamsNotFoundResult({ error: { message: "Team not found" } })).toBe(
+      true,
+    );
     expect(isSamsNotFoundResult({ error: "404 Not Found" })).toBe(true);
   });
 

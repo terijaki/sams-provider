@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { SamsMatchInput, SamsTeamInput } from "@lib/db/schemas";
 import {
@@ -52,8 +52,12 @@ function memoryRepos(): CompetitionMatchRepos & {
           ...(input.time ? { time: input.time } : {}),
           ...(input.series ? { series: input.series } : {}),
           ...(input.leagueUuid ? { leagueUuid: input.leagueUuid } : {}),
-          ...(input.competitionUuid ? { competitionUuid: input.competitionUuid } : {}),
-          ...(input.competitionName ? { competitionName: input.competitionName } : {}),
+          ...(input.competitionUuid
+            ? { competitionUuid: input.competitionUuid }
+            : {}),
+          ...(input.competitionName
+            ? { competitionName: input.competitionName }
+            : {}),
           ...(input.seasonUuid ? { seasonUuid: input.seasonUuid } : {}),
           sportsclubUuids: input.sportsclubUuids,
           hasResult: input.hasResult,
@@ -107,8 +111,16 @@ describe("competition match sync", () => {
               seasonUuid,
               location: { uuid: "venue-1" },
               _embedded: {
-                team1: { uuid: cupOwn, name: "Own Cup", sportsclubUuid: clubUuid },
-                team2: { uuid: cupOpp, name: "Opp Cup", sportsclubUuid: "club-2" },
+                team1: {
+                  uuid: cupOwn,
+                  name: "Own Cup",
+                  sportsclubUuid: clubUuid,
+                },
+                team2: {
+                  uuid: cupOpp,
+                  name: "Opp Cup",
+                  sportsclubUuid: "club-2",
+                },
               },
               results: null,
             },
@@ -117,7 +129,9 @@ describe("competition match sync", () => {
         },
       }),
       getCompetitionMatchByUuid: async () => ({ data: undefined }),
-      getCompetitionByUuid: async () => ({ data: { uuid: competitionUuid, name: "Pokal" } }),
+      getCompetitionByUuid: async () => ({
+        data: { uuid: competitionUuid, name: "Pokal" },
+      }),
       getTeamByUuid: async ({ path }) => {
         if (path.uuid === cupOwn) {
           return {
@@ -153,7 +167,9 @@ describe("competition match sync", () => {
     expect(result.planned[0]?.series).toBe("competition");
     expect(result.planned[0]?.competitionUuid).toBe(competitionUuid);
     expect(result.planned[0]?.competitionName).toBe("Pokal");
-    expect(result.planned[0]?.sportsclubUuids.sort()).toEqual([clubUuid, "club-2"].sort());
+    expect(result.planned[0]?.sportsclubUuids.sort()).toEqual(
+      [clubUuid, "club-2"].sort(),
+    );
 
     expect(repos.matchesList).toHaveLength(1);
     expect(repos.matchesList[0]?.series).toBe("competition");
@@ -169,14 +185,18 @@ describe("competition match sync", () => {
 
     expect(result.aliasUpdatedParentUuids).toEqual(["team-1"]);
     const parent = await repos.teams.get("team-1");
-    expect(parent?.seasonalAliases).toEqual([{ uuid: cupOwn, seasonUuid, competitionUuid }]);
+    expect(parent?.seasonalAliases).toEqual([
+      { uuid: cupOwn, seasonUuid, competitionUuid },
+    ]);
     expect(repos.teamsList.some((item) => item.uuid === cupOwn)).toBe(false);
     expect(repos.teamsList.some((item) => item.uuid === cupOpp)).toBe(false);
   });
 
   it("re-enriches sportsclubUuid from team lookup when match detail omits it", async () => {
     const sams: CompetitionMatchSams = {
-      getAllCompetitionMatchesWithFilter: async () => ({ data: { content: [], last: true } }),
+      getAllCompetitionMatchesWithFilter: async () => ({
+        data: { content: [], last: true },
+      }),
       getCompetitionMatchByUuid: async () => ({ data: undefined }),
       getCompetitionByUuid: async () => ({ data: undefined }),
       getTeamByUuid: async ({ path }) => {

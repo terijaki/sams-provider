@@ -4,7 +4,10 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as ssm from "aws-cdk-lib/aws-ssm";
 import type { Construct } from "constructs";
 import { RESOURCE_PREFIX } from "@project.config";
-import { DEFAULT_MATCH_REFRESH_POLICY, ssmParameterPath } from "../../src/config/schema";
+import {
+  DEFAULT_MATCH_REFRESH_POLICY,
+  ssmParameterPath,
+} from "../../src/config/schema";
 import { computeResourceBranchSuffix } from "../db/env";
 
 interface EventStackProps extends cdk.StackProps {
@@ -38,8 +41,11 @@ export class EventStack extends cdk.Stack {
 
     this.eventDeliveryRole = new iam.Role(this, "EventDeliveryRole", {
       ...(isProd ? { roleName: `${RESOURCE_PREFIX}-event-delivery-prod` } : {}),
-      description: "EventBridge execution role for cross-account consumer SQS targets",
-      assumedBy: new iam.ServicePrincipal("events.amazonaws.com").withConditions({
+      description:
+        "EventBridge execution role for cross-account consumer SQS targets",
+      assumedBy: new iam.ServicePrincipal(
+        "events.amazonaws.com",
+      ).withConditions({
         StringEquals: {
           "aws:SourceAccount": account,
         },
@@ -56,13 +62,22 @@ export class EventStack extends cdk.Stack {
     );
 
     new ssm.StringParameter(this, "EventDeliveryRoleArnParam", {
-      parameterName: ssmParameterPath(environment, "sync/event-delivery-role-arn", branch),
+      parameterName: ssmParameterPath(
+        environment,
+        "sync/event-delivery-role-arn",
+        branch,
+      ),
       stringValue: this.eventDeliveryRole.roleArn,
-      description: "IAM role EventBridge assumes when delivering events to consumer SQS queues",
+      description:
+        "IAM role EventBridge assumes when delivering events to consumer SQS queues",
     });
 
     new ssm.StringParameter(this, "MatchRefreshPolicyParam", {
-      parameterName: ssmParameterPath(environment, "sync/match-refresh-policy", branch),
+      parameterName: ssmParameterPath(
+        environment,
+        "sync/match-refresh-policy",
+        branch,
+      ),
       stringValue: JSON.stringify(DEFAULT_MATCH_REFRESH_POLICY),
       description: "Adaptive match/ranking refresh windows",
     });

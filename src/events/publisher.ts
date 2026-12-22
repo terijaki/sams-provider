@@ -9,7 +9,9 @@ export interface DomainEventPublisher {
   publish(items: Array<SamsEvent | PublishBatchItem>): Promise<void>;
 }
 
-export function asPublishBatchItem(item: SamsEvent | PublishBatchItem): PublishBatchItem {
+export function asPublishBatchItem(
+  item: SamsEvent | PublishBatchItem,
+): PublishBatchItem {
   if (
     "event" in item &&
     item.event !== null &&

@@ -45,7 +45,11 @@ export class SamsRostersRepository {
     if (!Item) {
       return undefined;
     }
-    return parseWithSchema(samsRosterSchema, Item, "Failed to parse SAMS roster");
+    return parseWithSchema(
+      samsRosterSchema,
+      Item,
+      "Failed to parse SAMS roster",
+    );
   }
 
   async upsert(input: SamsRosterUpsertInput): Promise<SamsRosterInput> {

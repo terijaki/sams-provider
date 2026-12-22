@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { AWS } from "@project.config";
 import { providerEventBusArn } from "./provider-event-bus";
 

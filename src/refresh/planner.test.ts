@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { DEFAULT_MATCH_REFRESH_POLICY } from "../config/schema";
 import {
   buildMatchBlocks,
@@ -45,7 +45,10 @@ describe("match refresh planner", () => {
   });
 
   it("groups the same Berlin kickoff when time strings differ", () => {
-    const blocks = buildMatchBlocks([baseMatch, { ...baseMatch, uuid: "m2", time: "14:00:00" }]);
+    const blocks = buildMatchBlocks([
+      baseMatch,
+      { ...baseMatch, uuid: "m2", time: "14:00:00" },
+    ]);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]?.matchUuids).toEqual(["m1", "m2"]);
   });
@@ -146,7 +149,9 @@ describe("match refresh planner", () => {
       now: new Date("2026-03-15T15:30:00.000Z"),
       policy: DEFAULT_MATCH_REFRESH_POLICY,
     });
-    expect(threeHoursBeforeStart[0]?.state).toBe(MatchRefreshState.preMatchWindow);
+    expect(threeHoursBeforeStart[0]?.state).toBe(
+      MatchRefreshState.preMatchWindow,
+    );
   });
 
   it("dedupes ranking-due decisions per league and prefers selected blocks", () => {
@@ -165,7 +170,9 @@ describe("match refresh planner", () => {
       policy: DEFAULT_MATCH_REFRESH_POLICY,
     });
     const preferred = new Set(
-      blocks.filter((block) => block.sportsclubUuids.includes("club-1")).map((block) => block.id),
+      blocks
+        .filter((block) => block.sportsclubUuids.includes("club-1"))
+        .map((block) => block.id),
     );
     const rankingDecisions = rankingDueLeagueDecisions(decisions, preferred);
     expect(rankingDecisions).toHaveLength(1);

@@ -19,7 +19,10 @@ export type ClubLogoLeagueRankingSams = LeagueRankingSams & {
   }>;
 };
 
-export type ClubLogoLeagueRankingWarn = (message: string, context: { leagueUuid: string }) => void;
+export type ClubLogoLeagueRankingWarn = (
+  message: string,
+  context: { leagueUuid: string },
+) => void;
 
 export async function buildLeagueRankingPublishItemsForLogoChanges(args: {
   repos: Pick<LeagueRankingRepos, "teams" | "clubs" | "leagues" | "seasons">;
@@ -31,7 +34,10 @@ export async function buildLeagueRankingPublishItemsForLogoChanges(args: {
   sleep?: (ms: number) => Promise<void>;
   warn?: ClubLogoLeagueRankingWarn;
 }): Promise<PublishBatchItem[]> {
-  if (args.logoChangedClubUuids.length === 0 || args.registeredClubUuids.size === 0) {
+  if (
+    args.logoChangedClubUuids.length === 0 ||
+    args.registeredClubUuids.size === 0
+  ) {
     return [];
   }
 
@@ -57,21 +63,29 @@ export async function buildLeagueRankingPublishItemsForLogoChanges(args: {
   const events: PublishBatchItem[] = [];
   for (const leagueUuid of leagueUuids) {
     try {
-      const { data: rankingData, error } = await args.sams.getRankingsForLeague({
-        path: { uuid: leagueUuid },
-        query: { page: 0, size: 100 },
-      });
+      const { data: rankingData, error } = await args.sams.getRankingsForLeague(
+        {
+          path: { uuid: leagueUuid },
+          query: { page: 0, size: 100 },
+        },
+      );
       if (error) {
-        args.warn?.("Skipping league ranking re-emit after logo change: SAMS rankings error", {
-          leagueUuid,
-        });
+        args.warn?.(
+          "Skipping league ranking re-emit after logo change: SAMS rankings error",
+          {
+            leagueUuid,
+          },
+        );
         continue;
       }
       const content = rankingData?.content;
       if (!content?.length) {
-        args.warn?.("Skipping league ranking re-emit after logo change: no ranking content", {
-          leagueUuid,
-        });
+        args.warn?.(
+          "Skipping league ranking re-emit after logo change: no ranking content",
+          {
+            leagueUuid,
+          },
+        );
         continue;
       }
 
@@ -85,9 +99,12 @@ export async function buildLeagueRankingPublishItemsForLogoChanges(args: {
         sleep,
       });
       if (ranking.entries.length === 0) {
-        args.warn?.("Skipping league ranking re-emit after logo change: empty projection", {
-          leagueUuid,
-        });
+        args.warn?.(
+          "Skipping league ranking re-emit after logo change: empty projection",
+          {
+            leagueUuid,
+          },
+        );
         continue;
       }
 
@@ -117,9 +134,12 @@ export async function buildLeagueRankingPublishItemsForLogoChanges(args: {
       });
       await sleep(200);
     } catch {
-      args.warn?.("Skipping league ranking re-emit after logo change: unexpected failure", {
-        leagueUuid,
-      });
+      args.warn?.(
+        "Skipping league ranking re-emit after logo change: unexpected failure",
+        {
+          leagueUuid,
+        },
+      );
     }
   }
 
@@ -184,7 +204,10 @@ function registeredClubUuidsInLeague(args: {
 }): string[] {
   const interested = new Set<string>();
   for (const team of args.teams) {
-    if (team.seasonUuid !== args.seasonUuid || team.leagueUuid !== args.leagueUuid) {
+    if (
+      team.seasonUuid !== args.seasonUuid ||
+      team.leagueUuid !== args.leagueUuid
+    ) {
       continue;
     }
     if (args.registeredClubUuids.has(team.sportsclubUuid)) {

@@ -7,7 +7,9 @@ export type LambdaLogger = {
   debug(message: string, context?: LambdaLogContext): void;
 };
 
-function serializeContext(context?: LambdaLogContext): LambdaLogContext | undefined {
+function serializeContext(
+  context?: LambdaLogContext,
+): LambdaLogContext | undefined {
   if (!context) {
     return undefined;
   }
@@ -60,7 +62,9 @@ export function createLambdaLogger(serviceName: string): LambdaLogger {
   return {
     info: (message, context) => writeLog("info", serviceName, message, context),
     warn: (message, context) => writeLog("warn", serviceName, message, context),
-    error: (message, context) => writeLog("error", serviceName, message, context),
-    debug: (message, context) => writeLog("debug", serviceName, message, context),
+    error: (message, context) =>
+      writeLog("error", serviceName, message, context),
+    debug: (message, context) =>
+      writeLog("debug", serviceName, message, context),
   };
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { SamsClubInput } from "@lib/db/schemas";
 import {
@@ -43,8 +43,16 @@ function samsMatch(
     seasonUuid: "season-1",
     location: { uuid: "venue-1", name: "Sports Hall" },
     _embedded: {
-      team1: { uuid: "team-1", name: "Example Club 1", sportsclubUuid: "club-1" },
-      team2: { uuid: "team-2", name: "Opponent Club 1", sportsclubUuid: "club-2" },
+      team1: {
+        uuid: "team-1",
+        name: "Example Club 1",
+        sportsclubUuid: "club-1",
+      },
+      team2: {
+        uuid: "team-2",
+        name: "Opponent Club 1",
+        sportsclubUuid: "club-2",
+      },
     },
     results: null,
     ...overrides,
@@ -63,8 +71,18 @@ describe("match-block projection", () => {
             setPoints: "3:1",
             ballPoints: "98:87",
             sets: [
-              { number: 1, ballPoints: "25:20", winner: "team-1", winnerName: "Example Club 1" },
-              { number: 2, ballPoints: "22:25", winner: "team-2", winnerName: "Opponent Club 1" },
+              {
+                number: 1,
+                ballPoints: "25:20",
+                winner: "team-1",
+                winnerName: "Example Club 1",
+              },
+              {
+                number: 2,
+                ballPoints: "22:25",
+                winner: "team-2",
+                winnerName: "Opponent Club 1",
+              },
             ],
           },
         }),
@@ -103,8 +121,18 @@ describe("match-block projection", () => {
           setPoints: "3:1",
           ballPoints: "98:87",
           sets: [
-            { number: 1, ballPoints: "25:20", winner: "team-1", winnerName: "Example Club 1" },
-            { number: 2, ballPoints: "22:25", winner: "team-2", winnerName: "Opponent Club 1" },
+            {
+              number: 1,
+              ballPoints: "25:20",
+              winner: "team-1",
+              winnerName: "Example Club 1",
+            },
+            {
+              number: 2,
+              ballPoints: "22:25",
+              winner: "team-2",
+              winnerName: "Opponent Club 1",
+            },
           ],
         },
         hasResult: true,
@@ -122,8 +150,16 @@ describe("match-block projection", () => {
           competitionUuid: "competition-1",
           competitionName: "Pokal",
           _embedded: {
-            team1: { uuid: "cup-own", name: "Own Cup", sportsclubUuid: "club-1" },
-            team2: { uuid: "cup-opp", name: "Opp Cup", sportsclubUuid: "club-2" },
+            team1: {
+              uuid: "cup-own",
+              name: "Own Cup",
+              sportsclubUuid: "club-1",
+            },
+            team2: {
+              uuid: "cup-opp",
+              name: "Opp Cup",
+              sportsclubUuid: "club-2",
+            },
           },
         }),
       ],
@@ -164,7 +200,9 @@ describe("match-block projection", () => {
   it("omits logoUrl when the club row is missing but keeps sportsclubUuid", async () => {
     const matches = await buildMatchBlockProjection({
       matches: [samsMatch({ uuid: "match-1" })],
-      repos: repos([club({ sportsclubUuid: "club-1", logoS3Key: "sams-logos/club-1.png" })]),
+      repos: repos([
+        club({ sportsclubUuid: "club-1", logoS3Key: "sams-logos/club-1.png" }),
+      ]),
       publicLogoBaseUrl,
     });
 
@@ -184,7 +222,10 @@ describe("match-block projection", () => {
   it("sets logoUrl to null when the club has no mirrored logo", async () => {
     const matches = await buildMatchBlockProjection({
       matches: [samsMatch({ uuid: "match-1" })],
-      repos: repos([club({ sportsclubUuid: "club-1" }), club({ sportsclubUuid: "club-2" })]),
+      repos: repos([
+        club({ sportsclubUuid: "club-1" }),
+        club({ sportsclubUuid: "club-2" }),
+      ]),
       publicLogoBaseUrl,
     });
 
@@ -198,7 +239,11 @@ describe("match-block projection", () => {
         samsMatch({
           uuid: "match-incomplete",
           _embedded: {
-            team1: { uuid: "team-1", name: "Example Club 1", sportsclubUuid: "club-1" },
+            team1: {
+              uuid: "team-1",
+              name: "Example Club 1",
+              sportsclubUuid: "club-1",
+            },
             team2: null,
           },
         }),
@@ -254,7 +299,11 @@ describe("match-block projection", () => {
         samsMatch({
           uuid: "match-2",
           time: "18:00",
-          results: { winner: "team-2", winnerName: "Opponent Club 1", setPoints: "3:0" },
+          results: {
+            winner: "team-2",
+            winnerName: "Opponent Club 1",
+            setPoints: "3:0",
+          },
         }),
       ],
       repos: repos([
@@ -291,7 +340,11 @@ describe("match-block projection", () => {
           host: hostTeamUuid,
           _embedded: {
             team1: { uuid: "team-b", name: "Team B", sportsclubUuid: "club-b" },
-            team2: { uuid: hostTeamUuid, name: "Host Team", sportsclubUuid: "club-host" },
+            team2: {
+              uuid: hostTeamUuid,
+              name: "Host Team",
+              sportsclubUuid: "club-host",
+            },
           },
         }),
         samsMatch({
@@ -299,7 +352,11 @@ describe("match-block projection", () => {
           time: "14:00",
           host: hostTeamUuid,
           _embedded: {
-            team1: { uuid: hostTeamUuid, name: "Host Team", sportsclubUuid: "club-host" },
+            team1: {
+              uuid: hostTeamUuid,
+              name: "Host Team",
+              sportsclubUuid: "club-host",
+            },
             team2: { uuid: "team-a", name: "Team A", sportsclubUuid: "club-a" },
           },
         }),
@@ -313,8 +370,16 @@ describe("match-block projection", () => {
     });
 
     expect(matches).toHaveLength(3);
-    expect(matches.map((match) => match.host)).toEqual([hostTeamUuid, hostTeamUuid, hostTeamUuid]);
-    expect(matches.map((match) => match.team1.uuid)).toEqual(["team-a", "team-b", hostTeamUuid]);
+    expect(matches.map((match) => match.host)).toEqual([
+      hostTeamUuid,
+      hostTeamUuid,
+      hostTeamUuid,
+    ]);
+    expect(matches.map((match) => match.team1.uuid)).toEqual([
+      "team-a",
+      "team-b",
+      hostTeamUuid,
+    ]);
   });
 
   it("emits null host when SAMS sends null and omits host when absent", async () => {
@@ -323,7 +388,10 @@ describe("match-block projection", () => {
         samsMatch({ uuid: "match-null-host", host: null }),
         samsMatch({ uuid: "match-no-host" }),
       ],
-      repos: repos([club({ sportsclubUuid: "club-1" }), club({ sportsclubUuid: "club-2" })]),
+      repos: repos([
+        club({ sportsclubUuid: "club-1" }),
+        club({ sportsclubUuid: "club-2" }),
+      ]),
       publicLogoBaseUrl,
     });
 

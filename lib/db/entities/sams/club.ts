@@ -28,7 +28,9 @@ export const SamsClubEntity = new Entity({
     pk: string()
       .key()
       .savedAs("pk")
-      .link<typeof prevSchema>(({ sportsclubUuid }) => samsClubPk(sportsclubUuid))
+      .link<typeof prevSchema>(({ sportsclubUuid }) =>
+        samsClubPk(sportsclubUuid),
+      )
       .hidden(),
     ...samsMetadataKeys(),
     gsi1pk: string()

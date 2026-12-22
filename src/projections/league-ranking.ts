@@ -179,9 +179,13 @@ async function resolveTeam(args: {
   return stored;
 }
 
-function rankingStats(entry: SamsLeagueRankingEntry): Partial<LeagueRankingEntry> {
+function rankingStats(
+  entry: SamsLeagueRankingEntry,
+): Partial<LeagueRankingEntry> {
   return {
-    ...(entry.matchesPlayed != null ? { matchesPlayed: entry.matchesPlayed } : {}),
+    ...(entry.matchesPlayed != null
+      ? { matchesPlayed: entry.matchesPlayed }
+      : {}),
     ...(entry.points != null ? { points: entry.points } : {}),
     ...(entry.scoreIncludingLosses != null
       ? { scoreIncludingLosses: entry.scoreIncludingLosses }
@@ -190,11 +194,15 @@ function rankingStats(entry: SamsLeagueRankingEntry): Partial<LeagueRankingEntry
     ...(entry.losses != null ? { losses: entry.losses } : {}),
     ...(entry.setWins != null ? { setWins: entry.setWins } : {}),
     ...(entry.setLosses != null ? { setLosses: entry.setLosses } : {}),
-    ...(entry.setDifference != null ? { setDifference: entry.setDifference } : {}),
+    ...(entry.setDifference != null
+      ? { setDifference: entry.setDifference }
+      : {}),
     ...(entry.setRatio != null ? { setRatio: entry.setRatio } : {}),
     ...(entry.ballWins != null ? { ballWins: entry.ballWins } : {}),
     ...(entry.ballLosses != null ? { ballLosses: entry.ballLosses } : {}),
-    ...(entry.ballDifference != null ? { ballDifference: entry.ballDifference } : {}),
+    ...(entry.ballDifference != null
+      ? { ballDifference: entry.ballDifference }
+      : {}),
     ...(entry.ballRatio != null ? { ballRatio: entry.ballRatio } : {}),
   };
 }

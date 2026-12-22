@@ -4,7 +4,10 @@
 
 export const SAMS_TABLE_ENV_VAR = "SAMS_TABLE_NAME" as const;
 
-export function computeResourceBranchSuffix(environment: string, branch: string): string {
+export function computeResourceBranchSuffix(
+  environment: string,
+  branch: string,
+): string {
   if (environment === "prod") {
     return "";
   }
@@ -21,10 +24,16 @@ export function getSamsTableName(): string {
   return tableName;
 }
 
-export function computeSamsDataTableName(environment: string, branch: string): string {
+export function computeSamsDataTableName(
+  environment: string,
+  branch: string,
+): string {
   return `sams-provider-data-${environment}${computeResourceBranchSuffix(environment, branch)}`;
 }
 
-export function computeLogoBucketName(environment: string, branch: string): string {
+export function computeLogoBucketName(
+  environment: string,
+  branch: string,
+): string {
   return `sams-provider-logos-${environment}${computeResourceBranchSuffix(environment, branch)}`;
 }

@@ -23,9 +23,13 @@ export function toRosterPlayerProjection(player: RosterPlayerRecord) {
   return {
     uuid: player.uuid,
     name: player.name,
-    ...(player.jerseyNumber != null ? { jerseyNumber: player.jerseyNumber } : {}),
+    ...(player.jerseyNumber != null
+      ? { jerseyNumber: player.jerseyNumber }
+      : {}),
     ...(player.position ? { position: player.position } : {}),
-    ...(player.portraitImageLink ? { portraitUrl: player.portraitImageLink } : {}),
+    ...(player.portraitImageLink
+      ? { portraitUrl: player.portraitImageLink }
+      : {}),
   };
 }
 
@@ -70,7 +74,10 @@ export function buildTeamRosterProjection(args: {
 export function buildClubSeasonRostersProjection(args: {
   club: ClubRecord;
   teams: TeamRecord[];
-  rostersByTeamUuid: Map<string, Pick<SamsRosterInput, "players" | "officials" | "lastSyncedAt">>;
+  rostersByTeamUuid: Map<
+    string,
+    Pick<SamsRosterInput, "players" | "officials" | "lastSyncedAt">
+  >;
   season: { uuid: string; name: string; current: boolean };
   projectedAt?: string;
   cachedAt?: string;

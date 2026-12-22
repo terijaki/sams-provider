@@ -30,7 +30,7 @@ flowchart LR
 | Match refresh                | Every 5 minutes       | `match-refresh`          | `MatchRefreshRule`     |
 | Match/ranking snapshot       | Wednesday 04:00       | `match-refresh`          | `MatchSnapshotRule`    |
 
-Register CLI (`vp run register`) resolves clubs from the DynamoDB index on demand and does not call SAMS.
+Register CLI (`bun run register`) resolves clubs from the DynamoDB index on demand and does not call SAMS.
 
 ## Clubs index sync
 

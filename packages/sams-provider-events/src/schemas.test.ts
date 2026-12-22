@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import {
   clubSeasonTeamsPayloadSchema,
   leagueRankingUpdatedPayloadSchema,
@@ -78,7 +78,11 @@ describe("event payload schemas", () => {
           {
             uuid: "match-1",
             _embedded: {
-              team1: { uuid: "team-1", name: "Example", sportsclubUuid: "club-1" },
+              team1: {
+                uuid: "team-1",
+                name: "Example",
+                sportsclubUuid: "club-1",
+              },
             },
           },
         ],
@@ -151,7 +155,11 @@ describe("event payload schemas", () => {
           uuid: "match-1",
           date: "2026-09-10",
           time: "18:00",
-          team1: { uuid: "team-1", name: "Example Club 1", sportsclubUuid: "club-1" },
+          team1: {
+            uuid: "team-1",
+            name: "Example Club 1",
+            sportsclubUuid: "club-1",
+          },
           team2: { uuid: "team-2", name: "Opponent", sportsclubUuid: "club-2" },
           hasResult: false,
         },

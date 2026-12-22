@@ -2,7 +2,10 @@ import type { SamsMatchUpsertInput } from "@lib/db/repositories/sams-matches-rep
 import type { SamsMatchInput } from "@lib/db/schemas";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { PlannedMatch } from "../refresh/planner";
-import { upsertSeasonalAliasOnParent, type TeamAliasRepos } from "./seasonal-aliases";
+import {
+  upsertSeasonalAliasOnParent,
+  type TeamAliasRepos,
+} from "./seasonal-aliases";
 
 export type CompetitionMatchListItem = {
   uuid?: string;
@@ -97,8 +100,10 @@ export async function fetchCompetitionScheduleForClubs(args: {
   planned: PlannedMatch[];
   aliasUpdatedParentUuids: string[];
 }> {
-  const competitionNameByUuid = args.competitionNameByUuid ?? new Map<string, string>();
-  const teamByUuidCache = args.teamByUuidCache ?? new Map<string, ResolvedCupTeam>();
+  const competitionNameByUuid =
+    args.competitionNameByUuid ?? new Map<string, string>();
+  const teamByUuidCache =
+    args.teamByUuidCache ?? new Map<string, ResolvedCupTeam>();
   const plannedByUuid = new Map<string, PlannedMatch>();
   const aliasUpdatedParents = new Set<string>();
 
@@ -155,7 +160,10 @@ export async function upsertCompetitionMatch(args: {
   competitionNameByUuid: Map<string, string>;
   teamByUuidCache: Map<string, ResolvedCupTeam>;
   sleep: (ms: number) => Promise<void>;
-}): Promise<{ planned: PlannedMatch; aliasUpdatedParentUuids: string[] } | null> {
+}): Promise<{
+  planned: PlannedMatch;
+  aliasUpdatedParentUuids: string[];
+} | null> {
   if (!args.match.uuid) {
     return null;
   }
@@ -204,7 +212,9 @@ export async function upsertCompetitionMatch(args: {
     ...(args.match.seasonUuid
       ? { seasonUuid: args.match.seasonUuid }
       : { seasonUuid: args.seasonUuid }),
-    ...(args.match.location?.uuid ? { locationUuid: args.match.location.uuid } : {}),
+    ...(args.match.location?.uuid
+      ? { locationUuid: args.match.location.uuid }
+      : {}),
     sportsclubUuids,
     hasResult: Boolean(args.match.results?.winner),
     rawJson: JSON.stringify(enriched),
@@ -245,13 +255,15 @@ export async function enrichCompetitionMatchSides(args: {
 }): Promise<EnrichedCompetitionSides> {
   const team1 = await resolveCupTeamSide({
     sams: args.sams,
-    side: args.match._embedded?.team1 ?? args.previousEmbedded?.team1 ?? undefined,
+    side:
+      args.match._embedded?.team1 ?? args.previousEmbedded?.team1 ?? undefined,
     cache: args.teamByUuidCache,
     sleep: args.sleep,
   });
   const team2 = await resolveCupTeamSide({
     sams: args.sams,
-    side: args.match._embedded?.team2 ?? args.previousEmbedded?.team2 ?? undefined,
+    side:
+      args.match._embedded?.team2 ?? args.previousEmbedded?.team2 ?? undefined,
     cache: args.teamByUuidCache,
     sleep: args.sleep,
   });
@@ -275,8 +287,14 @@ export async function enrichCompetitionMatchSides(args: {
     return previousClub ? { ...side, sportsclubUuid: previousClub } : side;
   };
 
-  const resolvedTeam1 = withPreviousClub(team1, args.previousEmbedded?.team1 ?? undefined);
-  const resolvedTeam2 = withPreviousClub(team2, args.previousEmbedded?.team2 ?? undefined);
+  const resolvedTeam1 = withPreviousClub(
+    team1,
+    args.previousEmbedded?.team1 ?? undefined,
+  );
+  const resolvedTeam2 = withPreviousClub(
+    team2,
+    args.previousEmbedded?.team2 ?? undefined,
+  );
 
   const sportsclubUuids = [
     ...new Set(
@@ -347,7 +365,9 @@ export async function recordRegisteredCupAliases(args: {
       alias: {
         uuid: side.uuid,
         seasonUuid: args.seasonUuid,
-        ...(args.competitionUuid ? { competitionUuid: args.competitionUuid } : {}),
+        ...(args.competitionUuid
+          ? { competitionUuid: args.competitionUuid }
+          : {}),
       },
     });
     if (updated) {
@@ -379,7 +399,8 @@ export async function resolveCupTeamSide(args: {
     return {
       ...cached,
       name: cached.name ?? args.side?.name?.trim() ?? undefined,
-      sportsclubUuid: cached.sportsclubUuid ?? args.side?.sportsclubUuid?.trim() ?? undefined,
+      sportsclubUuid:
+        cached.sportsclubUuid ?? args.side?.sportsclubUuid?.trim() ?? undefined,
     };
   }
 
@@ -391,7 +412,9 @@ export async function resolveCupTeamSide(args: {
     uuid,
     name: data?.name?.trim() || args.side?.name?.trim() || undefined,
     sportsclubUuid: data?.sportsclubUuid?.trim() || listSportsclub,
-    ...(data?.masterTeamUuid?.trim() ? { masterTeamUuid: data.masterTeamUuid.trim() } : {}),
+    ...(data?.masterTeamUuid?.trim()
+      ? { masterTeamUuid: data.masterTeamUuid.trim() }
+      : {}),
   };
   args.cache.set(uuid, resolved);
   return resolved;

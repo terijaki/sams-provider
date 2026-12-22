@@ -8,3 +8,9 @@ auto = "disable"
 # 3 days (259200 seconds).
 minimumReleaseAge = 259200
 minimumReleaseAgeExcludes = ["bun-types", "sams-rest-v2"]
+
+[fmt]
+ignorePatterns = ["env.d.ts", "cdk.out/**"]
+
+[lint]
+ignorePatterns = ["cdk.out/**", "env.d.ts"]

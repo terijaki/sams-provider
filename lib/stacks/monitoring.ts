@@ -33,11 +33,17 @@ export class MonitoringStack extends cdk.Stack {
     const topic = new sns.Topic(this, "AlertTopic", {
       displayName: `${resourceLabel}-alerts`,
     });
-    topic.addSubscription(new snsSubscriptions.EmailSubscription(props.alertEmail));
+    topic.addSubscription(
+      new snsSubscriptions.EmailSubscription(props.alertEmail),
+    );
 
     const widgets: cloudwatch.IWidget[] = [];
     for (const target of props.syncLambdaTargets) {
-      const fn = lambda.Function.fromFunctionName(this, target.id, target.functionName);
+      const fn = lambda.Function.fromFunctionName(
+        this,
+        target.id,
+        target.functionName,
+      );
       const errors = fn.metricErrors({ period: cdk.Duration.minutes(5) });
       const alarm = new cloudwatch.Alarm(this, `${target.id}Errors`, {
         metric: errors,

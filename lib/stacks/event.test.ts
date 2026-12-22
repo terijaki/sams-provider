@@ -1,6 +1,6 @@
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { EventStack } from "./event";
 
 describe("EventStack", () => {
@@ -24,7 +24,8 @@ describe("EventStack", () => {
                 "aws:SourceAccount": "550271577754",
               },
               ArnLike: {
-                "aws:SourceArn": "arn:aws:events:eu-central-1:550271577754:rule/sams-provider/*",
+                "aws:SourceArn":
+                  "arn:aws:events:eu-central-1:550271577754:rule/sams-provider/*",
               },
             },
           }),
@@ -41,7 +42,9 @@ describe("EventStack", () => {
     });
     const template = Template.fromStack(stack);
     const roles = template.findResources("AWS::IAM::Role");
-    const deliveryRoleKey = Object.keys(roles).find((key) => key.startsWith("EventDeliveryRole"));
+    const deliveryRoleKey = Object.keys(roles).find((key) =>
+      key.startsWith("EventDeliveryRole"),
+    );
     expect(deliveryRoleKey).toBeDefined();
     const deliveryRole = deliveryRoleKey ? roles[deliveryRoleKey] : undefined;
     expect(deliveryRole?.Properties?.RoleName).toBeUndefined();

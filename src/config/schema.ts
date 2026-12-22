@@ -6,14 +6,22 @@ export const clubSubscriptionSchema = z.object({
   consumerIds: z.array(z.string().min(1)).default([]),
 });
 
-export const consumerSubscription = z.enum(["clubs", "teams", "matches", "rankings", "status"]);
+export const consumerSubscription = z.enum([
+  "clubs",
+  "teams",
+  "matches",
+  "rankings",
+  "status",
+]);
 
 export const consumerConfigSchema = z.object({
   id: z.string().min(1),
   accountId: z.string().regex(/^\d{12}$/),
   queueArn: z.string().min(1),
   environment: z.enum(["dev", "prod"]).optional(),
-  subscriptions: z.array(consumerSubscription).default(["clubs", "teams", "matches", "rankings"]),
+  subscriptions: z
+    .array(consumerSubscription)
+    .default(["clubs", "teams", "matches", "rankings"]),
 });
 
 export const matchRefreshPolicySchema = z.object({
@@ -43,9 +51,10 @@ export type ConsumerConfig = z.infer<typeof consumerConfigSchema>;
 export type MatchRefreshPolicy = z.infer<typeof matchRefreshPolicySchema>;
 export type ProviderRuntimeConfig = z.infer<typeof providerRuntimeConfigSchema>;
 
-export const DEFAULT_MATCH_REFRESH_POLICY: MatchRefreshPolicy = matchRefreshPolicySchema.parse({
-  pollMinutes: {},
-});
+export const DEFAULT_MATCH_REFRESH_POLICY: MatchRefreshPolicy =
+  matchRefreshPolicySchema.parse({
+    pollMinutes: {},
+  });
 
 export const SSM_ROOT = "/sams-provider";
 

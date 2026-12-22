@@ -67,7 +67,8 @@ describe("lambda/utils/sentry", () => {
 
   it("delegates to Sentry.wrapHandler with captureTimeoutWarning enabled", async () => {
     process.env.SENTRY_DSN = "";
-    const { SENTRY_CAPTURE_TIMEOUT_WARNING, wrapLambdaHandler } = await import("./sentry");
+    const { SENTRY_CAPTURE_TIMEOUT_WARNING, wrapLambdaHandler } =
+      await import("./sentry");
     const inner = vi.fn(async () => ({ ok: true }));
 
     const wrapped = wrapLambdaHandler(inner);

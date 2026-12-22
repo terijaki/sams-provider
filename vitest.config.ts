@@ -1,28 +1,18 @@
-import { defineConfig } from "vite-plus";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  staged: {
-    "*": "vp check --fix",
-  },
-  fmt: {
-    ignorePatterns: ["env.d.ts", "cdk.out/**"],
-  },
-  lint: {
-    ignorePatterns: ["cdk.out/**", "env.d.ts"],
-    options: {
-      typeAware: true,
-      typeCheck: true,
-    },
-  },
   resolve: {
     tsconfigPaths: true,
   },
   test: {
     root: ".",
-    silent: true,
     include: ["**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/cdk.out/**", "**/*oracle*.test.ts"],
-    reporters: process.env.GITHUB_ACTIONS === "true" ? ["agent", "github-actions"] : ["agent"],
+    environment: "node",
+    reporters:
+      process.env.GITHUB_ACTIONS === "true"
+        ? ["default", "github-actions"]
+        : ["default"],
     env: {
       JSII_DEPRECATED: "quiet",
       VARLOCK_ENV: "test",
@@ -33,15 +23,6 @@ export default defineConfig({
       EVENT_BUS_NAME: "sams-provider",
       LOGO_BUCKET_NAME: "test-logo-bucket",
       LOGO_PUBLIC_BASE_URL: "https://cdn.example",
-    },
-  },
-  run: {
-    tasks: {
-      deploy: {
-        command: "bun run cdk:deploy:all",
-        dependsOn: ["lint", "test"],
-        cache: false,
-      },
     },
   },
 });

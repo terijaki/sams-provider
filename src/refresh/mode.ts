@@ -6,7 +6,9 @@ export const DEFAULT_MATCH_REFRESH_MODE: MatchRefreshMode = "adaptive";
 
 export const SNAPSHOT_REFRESH_STATE = "snapshot";
 
-export function parseMatchRefreshMode(event: { mode?: string } | undefined): MatchRefreshMode {
+export function parseMatchRefreshMode(
+  event: { mode?: string } | undefined,
+): MatchRefreshMode {
   if (event?.mode === "snapshot") {
     return "snapshot";
   }

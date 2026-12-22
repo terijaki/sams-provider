@@ -12,19 +12,19 @@ Instructions for AI coding agents working in this repository.
 
 ## Commands
 
-- **Install:** `vp install`
-- **Lint / format / typecheck:** `vp check` / `vp check --fix`
-- **Tests:** `vp test`
-- **Full gate:** `vp run verify`
-- **CDK:** `varlock run -- vp exec cdk synth` and `varlock run -- vp exec cdk deploy --all --concurrency 4` (independent stacks in parallel; app has at most five)
-- **Shared account stacks (OIDC + budget, not in `--all`):** local `varlock run -- vp run cdk:deploy:shared` for the **dev** account; prod CI deploys them after merge to `main`.
-- **Register a consumer club (prod by default):** `varlock run -- vp run register -- --club "Club Name" --account 123456789012`. Use `--environment dev` only for internal tests. See `src/cli/README.md`.
+- **Install:** `bun install` (CI: `bun install --frozen-lockfile`)
+- **Lint / format / typecheck:** `bun lint` / `bun fmt --check` / `bun check` (or `bun lint --fix` / `bun fmt` to write)
+- **Tests:** `bun run test` (plain Vitest; Phase 1 — do not use `bun test` yet)
+- **Full gate:** `bun run verify`
+- **CDK:** `varlock run -- bunx cdk synth` and `varlock run -- bunx cdk deploy --all --concurrency 4` (independent stacks in parallel; app has at most five)
+- **Shared account stacks (OIDC + budget, not in `--all`):** local `varlock run -- bun run cdk:deploy:shared` for the **dev** account; prod CI deploys them after merge to `main`.
+- **Register a consumer club (prod by default):** `varlock run -- bun run register --club "Club Name" --account 123456789012`. Use `--environment dev` only for internal tests. See `src/cli/README.md`.
 
-`vpr` is the Varlock-wrapped Vite+ entrypoint when available (`varlock run -- vp ...`). Prefer `vp` over invoking Bun directly.
+Use **Bun 1.5** (`packageManager: bun@1.5.0`) for install, lint, format, and typecheck. Prefer `varlock run -- bun …` / `bunx cdk …` over removed vite-plus/`vp` entrypoints. Do not put an npm-style `--` between `bun run <script>` and its flags.
 
 ## Conventions
 
-- Formatting and linting via Vite+ (Oxlint + Oxfmt).
+- Formatting and linting via Bun 1.5 native `bun fmt` / `bun lint` (configured in `bunfig.toml`).
 - Strings: double quotes, semicolons, 2-space indentation.
 - Dates: native `Date` via `src/date/wall-clock.ts` for SAMS Berlin-local (`Europe/Berlin`) date/time strings.
 - Prefer `for...of` over `.forEach`.

@@ -32,7 +32,9 @@ export async function upsertSeasonalAliasOnParent(args: {
     (alias) => alias.seasonUuid !== args.alias.seasonUuid,
   );
   const sameSeasonAliases = (parent.seasonalAliases ?? []).filter(
-    (alias) => alias.seasonUuid === args.alias.seasonUuid && alias.uuid !== args.alias.uuid,
+    (alias) =>
+      alias.seasonUuid === args.alias.seasonUuid &&
+      alias.uuid !== args.alias.uuid,
   );
   const nextAliases = [
     ...otherSeasonAliases,
@@ -40,7 +42,9 @@ export async function upsertSeasonalAliasOnParent(args: {
     {
       uuid: args.alias.uuid,
       seasonUuid: args.alias.seasonUuid,
-      ...(args.alias.competitionUuid ? { competitionUuid: args.alias.competitionUuid } : {}),
+      ...(args.alias.competitionUuid
+        ? { competitionUuid: args.alias.competitionUuid }
+        : {}),
     },
   ];
 

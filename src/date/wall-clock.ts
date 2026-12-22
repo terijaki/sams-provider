@@ -53,7 +53,10 @@ type WallClockParts = {
   seconds: number;
 };
 
-function parseWallClockParts(date: string, time: string): WallClockParts | null {
+function parseWallClockParts(
+  date: string,
+  time: string,
+): WallClockParts | null {
   let year: number;
   let month: number;
   let day: number;
@@ -80,7 +83,14 @@ function parseWallClockParts(date: string, time: string): WallClockParts | null 
   const hours = Number(timeMatch[1]);
   const minutes = Number(timeMatch[2]);
   const seconds = timeMatch[3] !== undefined ? Number(timeMatch[3]) : 0;
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+  if (
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59 ||
+    seconds < 0 ||
+    seconds > 59
+  ) {
     return null;
   }
   if (!isValidCalendarDate(year, month, day)) {
@@ -90,7 +100,11 @@ function parseWallClockParts(date: string, time: string): WallClockParts | null 
   return { year, month, day, hours, minutes, seconds };
 }
 
-function isValidCalendarDate(year: number, month: number, day: number): boolean {
+function isValidCalendarDate(
+  year: number,
+  month: number,
+  day: number,
+): boolean {
   if (month < 1 || month > 12 || day < 1) {
     return false;
   }

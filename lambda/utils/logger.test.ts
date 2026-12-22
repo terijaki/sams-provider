@@ -7,7 +7,9 @@ describe("createLambdaLogger", () => {
   });
 
   it("writes structured JSON with level, service, and message", () => {
-    const infoSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const infoSpy = vi
+      .spyOn(console, "log")
+      .mockImplementation(() => undefined);
     const logger = createLambdaLogger("teams-sync");
 
     logger.info("Teams sync completed", { clubsSynced: 2 });
@@ -30,7 +32,9 @@ describe("createLambdaLogger", () => {
   });
 
   it("serializes Error values in context", () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
     const logger = createLambdaLogger("associations-sync");
     const failure = new Error("sync blew up");
 

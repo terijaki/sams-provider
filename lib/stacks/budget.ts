@@ -37,7 +37,9 @@ export class BudgetStack extends cdk.Stack {
             threshold: 80,
             thresholdType: "PERCENTAGE",
           },
-          subscribers: [{ subscriptionType: "EMAIL", address: props.alertEmail }],
+          subscribers: [
+            { subscriptionType: "EMAIL", address: props.alertEmail },
+          ],
         },
       ],
     });

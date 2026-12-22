@@ -15,7 +15,7 @@
   "js/ts.tsdk.path": "node_modules/typescript/lib",
   "chat.useNestedAgentsMdFiles": true,
   "chat.tools.terminal.autoApprove": {
-    "/^(vp (run )?|vpr )(test|check(--fix)?|lint|verify(:all)?|cdk:synth(:all)?)(\\s+[\\w./\\-:*=]+)*(\\s+2>&1)?(\\s*\\|\\s*(head|tail|cat|grep|wc)(\\s+[\\w./\\-*=]+)*)?$/": true,
+    "/^(bun (lint|fmt|check|install|run|x|audit)|bunx)(\\s+[\\w./\\-:*=]+)*(\\s+2>&1)?(\\s*\\|\\s*(head|tail|cat|grep|wc)(\\s+[\\w./\\-*=]+)*)?$/": true,
     "/^aws dynamodb (scan|query|get-item|describe-table|list-tables) .*$/": {
       "approve": true,
       "matchCommandLine": true
@@ -37,7 +37,9 @@
       "matchCommandLine": true
     }
   },
-  "github-actions.workflows.pinned.workflows": [".github/workflows/ci.yml"],
+  "github-actions.workflows.pinned.workflows": [
+    ".github/workflows/verify-and-deploy.yml"
+  ],
   "window.autoDetectColorScheme": true,
   "chat.hookFilesLocations": {
     ".agents/hooks": true

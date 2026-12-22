@@ -30,8 +30,8 @@ function sortValue(value: unknown): unknown {
     return value.map(sortValue);
   }
   if (value && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
-      a.localeCompare(b),
+    const entries = Object.entries(value as Record<string, unknown>).sort(
+      ([a], [b]) => a.localeCompare(b),
     );
     const sorted: Record<string, unknown> = {};
     for (const [key, nested] of entries) {
@@ -43,7 +43,10 @@ function sortValue(value: unknown): unknown {
 }
 
 export function snapshotVersion(value: unknown): string {
-  return createHash("sha256").update(stableStringify(value)).digest("hex").slice(0, 16);
+  return createHash("sha256")
+    .update(stableStringify(value))
+    .digest("hex")
+    .slice(0, 16);
 }
 
 function buildSamsEvent(args: {

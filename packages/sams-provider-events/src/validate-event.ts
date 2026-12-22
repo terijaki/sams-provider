@@ -46,23 +46,43 @@ function buildSamsEvent(args: {
     }
     case SamsEventType.clubSeasonTeamsUpdated: {
       const payload = clubSeasonTeamsPayloadSchema.parse(args.payload);
-      return { ...envelopeBase, type: SamsEventType.clubSeasonTeamsUpdated, payload };
+      return {
+        ...envelopeBase,
+        type: SamsEventType.clubSeasonTeamsUpdated,
+        payload,
+      };
     }
     case SamsEventType.clubSeasonRostersUpdated: {
       const payload = clubSeasonRostersPayloadSchema.parse(args.payload);
-      return { ...envelopeBase, type: SamsEventType.clubSeasonRostersUpdated, payload };
+      return {
+        ...envelopeBase,
+        type: SamsEventType.clubSeasonRostersUpdated,
+        payload,
+      };
     }
     case SamsEventType.teamRosterUpdated: {
       const payload = teamRosterUpdatedPayloadSchema.parse(args.payload);
-      return { ...envelopeBase, type: SamsEventType.teamRosterUpdated, payload };
+      return {
+        ...envelopeBase,
+        type: SamsEventType.teamRosterUpdated,
+        payload,
+      };
     }
     case SamsEventType.clubMatchScheduleUpdated: {
       const payload = clubMatchSchedulePayloadSchema.parse(args.payload);
-      return { ...envelopeBase, type: SamsEventType.clubMatchScheduleUpdated, payload };
+      return {
+        ...envelopeBase,
+        type: SamsEventType.clubMatchScheduleUpdated,
+        payload,
+      };
     }
     case SamsEventType.matchBlockUpdated: {
       const payload = matchBlockUpdatedPayloadSchema.parse(args.payload);
-      return { ...envelopeBase, type: SamsEventType.matchBlockUpdated, payload };
+      return {
+        ...envelopeBase,
+        type: SamsEventType.matchBlockUpdated,
+        payload,
+      };
     }
     case SamsEventType.matchesUpdated: {
       const payload = matchBlockUpdatedPayloadSchema.parse(args.payload);
@@ -70,15 +90,27 @@ function buildSamsEvent(args: {
     }
     case SamsEventType.leagueRankingUpdated: {
       const payload = leagueRankingUpdatedPayloadSchema.parse(args.payload);
-      return { ...envelopeBase, type: SamsEventType.leagueRankingUpdated, payload };
+      return {
+        ...envelopeBase,
+        type: SamsEventType.leagueRankingUpdated,
+        payload,
+      };
     }
     case SamsEventType.clubsSyncCompleted: {
       const payload = clubsSyncCompletedPayloadSchema.parse(args.payload);
-      return { ...envelopeBase, type: SamsEventType.clubsSyncCompleted, payload };
+      return {
+        ...envelopeBase,
+        type: SamsEventType.clubsSyncCompleted,
+        payload,
+      };
     }
     case SamsEventType.teamsSyncCompleted: {
       const payload = teamsSyncCompletedPayloadSchema.parse(args.payload);
-      return { ...envelopeBase, type: SamsEventType.teamsSyncCompleted, payload };
+      return {
+        ...envelopeBase,
+        type: SamsEventType.teamsSyncCompleted,
+        payload,
+      };
     }
     case SamsEventType.syncCompleted: {
       const payload = syncCompletedPayloadSchema.parse(args.payload);

@@ -14,8 +14,9 @@ const syncLambdaEnvironmentSchema = z.object({
 export const SyncLambdaEnvironmentSchema = syncLambdaEnvironmentSchema;
 export type SyncLambdaEnvironment = z.infer<typeof SyncLambdaEnvironmentSchema>;
 
-export const ClubsSyncCoordinatorEnvironmentSchema = syncLambdaEnvironmentSchema.extend({
-  CLUBS_SYNC_WORKER_FUNCTION_NAME: requiredEnvString,
-});
+export const ClubsSyncCoordinatorEnvironmentSchema =
+  syncLambdaEnvironmentSchema.extend({
+    CLUBS_SYNC_WORKER_FUNCTION_NAME: requiredEnvString,
+  });
 
 export const ClubsSyncWorkerEnvironmentSchema = syncLambdaEnvironmentSchema;

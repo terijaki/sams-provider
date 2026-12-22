@@ -4,7 +4,10 @@ import {
   snapshotVersion,
   type SamsEvent,
 } from "../events/schemas";
-import { LOGO_DETAIL_PROBE_RETRY_DAYS, SAMS_ENTITY_TTL_DAYS } from "../config/constants";
+import {
+  LOGO_DETAIL_PROBE_RETRY_DAYS,
+  SAMS_ENTITY_TTL_DAYS,
+} from "../config/constants";
 import { isoTimestampNow } from "../date/wall-clock";
 import {
   logoObjectKey,
@@ -50,7 +53,9 @@ type SamsPage<T> = {
 };
 
 export type AssociationClubsSyncSams = {
-  getAllSportsclubs(args: { query: { association: string; page: number; size: number } }): Promise<
+  getAllSportsclubs(args: {
+    query: { association: string; page: number; size: number };
+  }): Promise<
     SamsPage<{
       uuid?: string;
       name?: string;
@@ -130,10 +135,16 @@ export async function syncAssociationClubs(args: {
 
   while (hasMorePages) {
     const { data, error, response } = await args.sams.getAllSportsclubs({
-      query: { association: args.associationUuid, page: currentPage, size: 100 },
+      query: {
+        association: args.associationUuid,
+        page: currentPage,
+        size: 100,
+      },
     });
     if (error) {
-      throw new Error(`Error ${response?.status ?? "unknown"} fetching clubs page ${currentPage}`);
+      throw new Error(
+        `Error ${response?.status ?? "unknown"} fetching clubs page ${currentPage}`,
+      );
     }
 
     const pageItems: ClubUpsertItem[] = [];
@@ -142,7 +153,9 @@ export async function syncAssociationClubs(args: {
         continue;
       }
 
-      const existingRow = existingClubs.find((row) => row.sportsclubUuid === club.uuid);
+      const existingRow = existingClubs.find(
+        (row) => row.sportsclubUuid === club.uuid,
+      );
       const associationUuid = club.associationUuid ?? args.associationUuid;
       const associationName = args.associationName;
       const dataChanged =
@@ -294,7 +307,9 @@ export async function syncAssociationClubs(args: {
 
     const chunkSize = 25;
     for (let index = 0; index < pageItems.length; index += chunkSize) {
-      await args.repos.clubs.upsertMany(pageItems.slice(index, index + chunkSize));
+      await args.repos.clubs.upsertMany(
+        pageItems.slice(index, index + chunkSize),
+      );
     }
     clubsCount += pageItems.length;
     currentPage += 1;
@@ -305,7 +320,13 @@ export async function syncAssociationClubs(args: {
   }
 
   const durationMs = Date.now() - startedAt;
-  return { clubsCount, changedRegisteredClubUuids, logoChangedClubUuids, events, durationMs };
+  return {
+    clubsCount,
+    changedRegisteredClubUuids,
+    logoChangedClubUuids,
+    events,
+    durationMs,
+  };
 }
 
 async function resolveMissingLogoForUnchangedClub(args: {
@@ -330,7 +351,9 @@ async function resolveMissingLogoForUnchangedClub(args: {
       logoImageLink: preserved.logoImageLink,
       logoS3Key: preserved.existingS3Key,
       shouldUpload: false,
-      clearLogoDetailCheckedAt: Boolean(preserved.existingS3Key || preserved.logoImageLink),
+      clearLogoDetailCheckedAt: Boolean(
+        preserved.existingS3Key || preserved.logoImageLink,
+      ),
     };
   }
 
@@ -419,7 +442,9 @@ export async function resolveLogoForClub(args: {
     return { ...resolved, detailProbeResult: "not_attempted" };
   }
   try {
-    const { data, error } = await args.sams.getSportsclub({ path: { uuid: args.sportsclubUuid } });
+    const { data, error } = await args.sams.getSportsclub({
+      path: { uuid: args.sportsclubUuid },
+    });
     if (error || !data?.uuid) {
       return { ...resolved, detailProbeResult: "failed" };
     }

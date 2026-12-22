@@ -1,4 +1,8 @@
-import type { ClubProjection, ClubSeasonTeamsProjection, TeamProjection } from "./types";
+import type {
+  ClubProjection,
+  ClubSeasonTeamsProjection,
+  TeamProjection,
+} from "./types";
 
 export type ClubRecord = {
   sportsclubUuid: string;
@@ -45,7 +49,9 @@ export function toTeamProjection(team: TeamRecord): TeamProjection {
     .map((alias) => ({
       uuid: alias.uuid,
       seasonUuid: alias.seasonUuid,
-      ...(alias.competitionUuid ? { competitionUuid: alias.competitionUuid } : {}),
+      ...(alias.competitionUuid
+        ? { competitionUuid: alias.competitionUuid }
+        : {}),
     }));
   return {
     uuid: team.uuid,

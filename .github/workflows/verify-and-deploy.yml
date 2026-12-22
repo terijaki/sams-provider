@@ -27,25 +27,34 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
-          cache: true
 
       - name: Install dependencies
-        run: vp install
+        run: bun install --frozen-lockfile
 
-      - name: Lint, format, and typecheck
-        run: vp check
+      - name: Lint
+        run: bun lint
+
+      - name: Format
+        run: bun fmt --check
+
+      - name: Typecheck
+        run: bun check
 
       - name: Run tests
-        run: vp test
+        run: bun run test
 
       - name: Pack events package
-        run: cd packages/sams-provider-events && vp pack
+        run: bun run pack:events
 
       - name: CDK synth app stacks
-        run: vp exec cdk synth
+        run: bunx cdk synth
 
       # PRs synth the feature-branch app (no Monitoring). Always synth prod too
       # so MonitoringStack-Prod construct IDs are validated before merge.
@@ -53,12 +62,12 @@ jobs:
         if: env.CDK_ENVIRONMENT != 'prod'
         env:
           CDK_ENVIRONMENT: prod
-        run: vp exec cdk synth
+        run: bunx cdk synth
 
       - name: CDK synth shared stacks
         env:
           CDK_STACK_GROUP: shared
-        run: vp exec cdk synth
+        run: bunx cdk synth
 
   deploy:
     name: Deploy CDK to AWS
@@ -81,13 +90,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
-          cache: true
 
       - name: Install dependencies
-        run: vp install
+        run: bun install --frozen-lockfile
 
       - name: Require AWS role ARN
         env:
@@ -108,22 +120,22 @@ jobs:
         uses: dmno-dev/varlock-action@v1.0.5
 
       - name: CDK Diff
-        run: vp exec cdk diff --all
+        run: bunx cdk diff --all
 
       - name: CDK Deploy
-        run: vp exec cdk deploy --require-approval never --all --concurrency 4 --outputs-file cdk-outputs.json
+        run: bunx cdk deploy --require-approval never --all --concurrency 4 --outputs-file cdk-outputs.json
 
       - name: CDK Diff shared stacks
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           CDK_STACK_GROUP: shared
-        run: vp exec cdk diff --all
+        run: bunx cdk diff --all
 
       - name: CDK Deploy shared stacks
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           CDK_STACK_GROUP: shared
-        run: vp exec cdk deploy --require-approval never --all --concurrency 4
+        run: bunx cdk deploy --require-approval never --all --concurrency 4
 
       - name: Add deployment summary
         run: |

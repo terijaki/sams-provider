@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { SamsClubInput, SamsMatchInput } from "@lib/db/schemas";
 import {
@@ -82,7 +82,10 @@ describe("club-match-schedule projection", () => {
       now,
     });
 
-    expect(matches.map((match) => match.uuid)).toEqual(["match-recent", "match-future"]);
+    expect(matches.map((match) => match.uuid)).toEqual([
+      "match-recent",
+      "match-future",
+    ]);
   });
 
   it("builds a club-scoped payload with normalized matches", () => {
@@ -99,7 +102,11 @@ describe("club-match-schedule projection", () => {
           uuid: "match-1",
           date: "2026-09-10",
           time: "18:00",
-          team1: { uuid: "team-1", name: "Example Club 1", sportsclubUuid: "club-1" },
+          team1: {
+            uuid: "team-1",
+            name: "Example Club 1",
+            sportsclubUuid: "club-1",
+          },
           team2: { uuid: "team-2", name: "Opponent", sportsclubUuid: "club-2" },
           hasResult: false,
         },
@@ -163,7 +170,10 @@ describe("club-match-schedule projection", () => {
       now,
     });
 
-    expect(matches.map((match) => match.uuid)).toEqual(["match-old", "match-future"]);
+    expect(matches.map((match) => match.uuid)).toEqual([
+      "match-old",
+      "match-future",
+    ]);
   });
 
   it("builds publishable club-match-schedule events for registered clubs", async () => {
@@ -174,7 +184,11 @@ describe("club-match-schedule projection", () => {
       leagueUuid: "league-1",
       seasonUuid: "season-1",
       _embedded: {
-        team1: { uuid: "team-1", name: "Example Club 1", sportsclubUuid: "club-1" },
+        team1: {
+          uuid: "team-1",
+          name: "Example Club 1",
+          sportsclubUuid: "club-1",
+        },
         team2: { uuid: "team-2", name: "Opponent", sportsclubUuid: "club-2" },
       },
       results: null,

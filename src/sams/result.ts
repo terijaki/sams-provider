@@ -1,7 +1,9 @@
 /** Narrow a sams-rest-v2 result union to a data/error pair. */
 export function unwrapSamsResult<T>(result: {
   data?: T;
-}): { data: T; error?: undefined } | { data?: undefined; error: { message: string } } {
+}):
+  | { data: T; error?: undefined }
+  | { data?: undefined; error: { message: string } } {
   if ("error" in result && result.error) {
     const failed = result.error;
     const message =

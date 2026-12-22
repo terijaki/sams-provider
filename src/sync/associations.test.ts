@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { syncAssociationsFromSams } from "./associations";
 
 describe("syncAssociationsFromSams", () => {
   it("stores associations from SAMS in the provider index", async () => {
-    const upserted: Array<{ uuid: string; name: string; nameSlug: string; ttl: number }> = [];
+    const upserted: Array<{
+      uuid: string;
+      name: string;
+      nameSlug: string;
+      ttl: number;
+    }> = [];
     const result = await syncAssociationsFromSams({
       sams: {
         getAssociations: async ({ query }) => ({
@@ -19,7 +24,10 @@ describe("syncAssociationsFromSams", () => {
           },
           error: undefined,
         }),
-        getAssociationByUuid: async () => ({ data: undefined, error: undefined }),
+        getAssociationByUuid: async () => ({
+          data: undefined,
+          error: undefined,
+        }),
       },
       associationsRepo: {
         upsertMany: async (items) => {

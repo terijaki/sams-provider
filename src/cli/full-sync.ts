@@ -1,4 +1,8 @@
-import { InvokeCommand, LambdaClient, type InvokeCommandOutput } from "@aws-sdk/client-lambda";
+import {
+  InvokeCommand,
+  LambdaClient,
+  type InvokeCommandOutput,
+} from "@aws-sdk/client-lambda";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { AWS, RESOURCE_PREFIX } from "@project.config";
 import type { ProviderEnvironment } from "@utils/provider-event-bus";
@@ -49,7 +53,9 @@ export function parseFullSyncArgs(argv: string[]): FullSyncArgs {
     if (arg === "--environment" || arg === "-e") {
       const value = argv[++i];
       if (value !== "prod" && value !== "dev") {
-        throw new Error(`Invalid --environment (expected prod|dev): ${value ?? "(missing)"}`);
+        throw new Error(
+          `Invalid --environment (expected prod|dev): ${value ?? "(missing)"}`,
+        );
       }
       environment = value;
       continue;
@@ -67,7 +73,8 @@ export function parseFullSyncArgs(argv: string[]): FullSyncArgs {
       continue;
     }
     if (arg === "--clubs-cooldown-seconds") {
-      clubsCooldownMs = parsePositiveInt(argv[++i], "--clubs-cooldown-seconds") * 1000;
+      clubsCooldownMs =
+        parsePositiveInt(argv[++i], "--clubs-cooldown-seconds") * 1000;
       continue;
     }
     if (arg === "--invoke-retries") {
@@ -75,7 +82,8 @@ export function parseFullSyncArgs(argv: string[]): FullSyncArgs {
       continue;
     }
     if (arg === "--invoke-retry-seconds") {
-      invokeRetryMs = parsePositiveInt(argv[++i], "--invoke-retry-seconds") * 1000;
+      invokeRetryMs =
+        parsePositiveInt(argv[++i], "--invoke-retry-seconds") * 1000;
       continue;
     }
     if (arg === "--help" || arg === "-h") {
@@ -95,11 +103,17 @@ export function parseFullSyncArgs(argv: string[]): FullSyncArgs {
   };
 }
 
-export function syncFunctionName(baseName: string, environment: ProviderEnvironment): string {
+export function syncFunctionName(
+  baseName: string,
+  environment: ProviderEnvironment,
+): string {
   return `${RESOURCE_PREFIX}-${baseName}-${environment}`;
 }
 
-export async function runFullSync(args: FullSyncArgs, deps: FullSyncDeps): Promise<void> {
+export async function runFullSync(
+  args: FullSyncArgs,
+  deps: FullSyncDeps,
+): Promise<void> {
   const sleep = deps.sleep ?? defaultSleep;
   const log = deps.log ?? ((message: string) => console.log(message));
 
@@ -130,7 +144,9 @@ export async function runFullSync(args: FullSyncArgs, deps: FullSyncDeps): Promi
     });
     log("Club workers run async; clubUpdated events may arrive shortly after.");
     if (!args.skipTeams || !args.skipMatch) {
-      log(`Waiting ${args.clubsCooldownMs / 1000}s for invoke rate limit to cool down...`);
+      log(
+        `Waiting ${args.clubsCooldownMs / 1000}s for invoke rate limit to cool down...`,
+      );
       await sleep(args.clubsCooldownMs);
     }
   }
@@ -219,7 +235,8 @@ function isRetryableInvokeError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
     return false;
   }
-  const name = "name" in error && typeof error.name === "string" ? error.name : "";
+  const name =
+    "name" in error && typeof error.name === "string" ? error.name : "";
   return (
     name === "TooManyRequestsException" ||
     name === "ThrottlingException" ||

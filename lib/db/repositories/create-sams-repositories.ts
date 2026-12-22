@@ -8,7 +8,10 @@ import { SamsSeasonsRepository } from "./sams-seasons-repository";
 import { SamsSyncMetaRepository } from "./sams-sync-meta-repository";
 import { SamsTeamsRepository } from "./sams-teams-repository";
 
-export function createSamsRepositories(documentClient: DynamoDBDocumentClient, tableName: string) {
+export function createSamsRepositories(
+  documentClient: DynamoDBDocumentClient,
+  tableName: string,
+) {
   return {
     associations: new SamsAssociationsRepository(documentClient, tableName),
     clubs: new SamsClubsRepository(documentClient, tableName),

@@ -114,8 +114,12 @@ export function toMatchProjection(args: {
     ...(args.match.time != null ? { time: args.match.time } : {}),
     ...(series ? { series } : {}),
     ...(args.match.leagueUuid ? { leagueUuid: args.match.leagueUuid } : {}),
-    ...(args.match.competitionUuid ? { competitionUuid: args.match.competitionUuid } : {}),
-    ...(args.match.competitionName ? { competitionName: args.match.competitionName } : {}),
+    ...(args.match.competitionUuid
+      ? { competitionUuid: args.match.competitionUuid }
+      : {}),
+    ...(args.match.competitionName
+      ? { competitionName: args.match.competitionName }
+      : {}),
     ...(args.match.seasonUuid ? { seasonUuid: args.match.seasonUuid } : {}),
     team1,
     team2,

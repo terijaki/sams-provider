@@ -1,7 +1,9 @@
 import { SamsEventType, type SamsEvent } from "./schemas";
 
 function uniqueDefined(values: Array<string | undefined>): string[] {
-  return [...new Set(values.filter((value): value is string => Boolean(value)))];
+  return [
+    ...new Set(values.filter((value): value is string => Boolean(value))),
+  ];
 }
 
 export function clubUuidsForEvent(event: SamsEvent): string[] {
@@ -23,7 +25,9 @@ export function clubUuidsForEvent(event: SamsEvent): string[] {
         ]),
       );
     case SamsEventType.leagueRankingUpdated:
-      return uniqueDefined(event.payload.entries.map((entry) => entry.sportsclubUuid));
+      return uniqueDefined(
+        event.payload.entries.map((entry) => entry.sportsclubUuid),
+      );
     case SamsEventType.clubsSyncCompleted:
     case SamsEventType.teamsSyncCompleted:
     case SamsEventType.syncCompleted:

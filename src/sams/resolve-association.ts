@@ -24,7 +24,9 @@ export async function resolveAssociationUuid(
   association: AssociationRef,
 ): Promise<string> {
   if (association.uuid) {
-    const { data, error } = await sams.getAssociationByUuid({ path: { uuid: association.uuid } });
+    const { data, error } = await sams.getAssociationByUuid({
+      path: { uuid: association.uuid },
+    });
     if (!error && data?.uuid) {
       return data.uuid;
     }
@@ -57,7 +59,9 @@ export async function resolveAssociationName(
   sams: AssociationResolverSams,
   associationUuid: string,
 ): Promise<string | undefined> {
-  const { data, error } = await sams.getAssociationByUuid({ path: { uuid: associationUuid } });
+  const { data, error } = await sams.getAssociationByUuid({
+    path: { uuid: associationUuid },
+  });
   if (!error && data?.name) {
     return data.name;
   }
