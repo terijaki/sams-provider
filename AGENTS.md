@@ -14,13 +14,13 @@ Instructions for AI coding agents working in this repository.
 
 - **Install:** `bun install` (CI: `bun install --frozen-lockfile`)
 - **Lint / format / typecheck:** `bun lint` / `bun fmt --check` / `bun check` (or `bun lint --fix` / `bun fmt` to write)
-- **Tests:** `bun run test` (plain Vitest; Phase 1 — do not use `bun test` yet)
+- **Tests:** `bun test` / `bun run test` (Phase 2 — Vitest/Vite removed; oracle suites via `bun run test:oracle`)
 - **Full gate:** `bun run verify`
 - **CDK:** `varlock run -- bunx cdk synth` and `varlock run -- bunx cdk deploy --all --concurrency 4` (independent stacks in parallel; app has at most five)
 - **Shared account stacks (OIDC + budget, not in `--all`):** local `varlock run -- bun run cdk:deploy:shared` for the **dev** account; prod CI deploys them after merge to `main`.
 - **Register a consumer club (prod by default):** `varlock run -- bun run register --club "Club Name" --account 123456789012`. Use `--environment dev` only for internal tests. See `src/cli/README.md`.
 
-Use **Bun 1.5** (`packageManager: bun@1.5.0`) for install, lint, format, and typecheck. Prefer `varlock run -- bun …` / `bunx cdk …` over removed vite-plus/`vp` entrypoints. Do not put an npm-style `--` between `bun run <script>` and its flags.
+Use **Bun 1.5** (`packageManager: bun@1.5.0`) for install, lint, format, typecheck, and tests. Prefer `varlock run -- bun …` / `bunx cdk …` over removed vite-plus/`vp` / Vitest entrypoints. Do not put an npm-style `--` between `bun run <script>` and its flags. `AGENT=1` (and `--only-failures`) quiet passing output for agents.
 
 ## Conventions
 

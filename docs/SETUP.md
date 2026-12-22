@@ -82,7 +82,7 @@ GITHUB_OIDC_PROVIDER_ARN="arn:aws:iam::<account>:oidc-provider/token.actions.git
 
 ```sh
 bun lint && bun fmt --check && bun check   # Lint + format + typecheck
-bun run test                               # Unit tests (Vitest)
+bun run test                               # Unit tests (bun test)
 bun run verify                             # Full quality gate
 
 varlock run -- bunx cdk synth

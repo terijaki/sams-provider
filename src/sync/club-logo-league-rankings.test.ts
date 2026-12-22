@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { unixTtlFromNow } from "@lib/db/repository-utils";
 import type { SamsTeamInput } from "@lib/db/schemas";
 import { InMemoryEventPublisher } from "../events/publisher";

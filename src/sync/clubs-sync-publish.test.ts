@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { createEventEnvelope, SamsEventType } from "../events/schemas";
 import { assembleClubsSyncPublishBatch } from "./clubs-sync-publish";
 

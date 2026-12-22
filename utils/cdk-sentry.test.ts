@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { cdkSentryDsn, SAMS_PROVIDER_SENTRY_DSN } from "./cdk-sentry";
 
 describe("cdkSentryDsn", () => {

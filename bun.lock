@@ -22,18 +22,16 @@
         "@aws-sdk/client-lambda": "3.1189.0",
         "@tanstack/oracles": "^0.0.6",
         "@types/aws-lambda": "^8.10.164",
+        "@types/bun": "1.5.0",
         "@types/node": "^26.6.4",
         "aws-cdk": "^2.1150.0",
         "aws-cdk-lib": "^2.274.0",
         "aws-sdk-client-mock": "^4.1.0",
-        "bun-types": "1.5.0",
         "constructs": "^10.8.1",
         "esbuild": "^0.28.2",
         "fast-check": "^4",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2",
-        "vite": "^8.4.4",
-        "vitest": "^5.1.2",
       },
     },
     "packages/sams-provider-events": {
@@ -291,6 +289,8 @@
     "@tanstack/oracles": ["@tanstack/oracles@0.0.6", "", { "peerDependencies": { "fast-check": "^4.0.0", "vitest": "^4.1.0 || ^5.0.0" }, "bin": { "oracle-gaps": "./oracle-gaps/index.mjs" } }, "sha512-Wi6AFxDtRBTmOqwtgiuQEgpzREd0PL+QpGgnXJbATimMYM5UIWufh0ObbPo0lbQFSZjUSGDclsFanoQLpKbugA=="],
 
     "@types/aws-lambda": ["@types/aws-lambda@8.10.164", "", {}, "sha512-XOnrazWcOd6yWPnR7DxqCBPPYciDjHq+NN8LPwwqBCJNXLyPJgKo47fZpJ113+oyAn9Zti0Cf6H4k6yPcE3WFg=="],
+
+    "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/chai": ["@types/chai@5.2.3", "", { "dependencies": { "@types/deep-eql": "*", "assertion-error": "^2.0.1" } }, "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA=="],
 

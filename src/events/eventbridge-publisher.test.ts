@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, mock } from "bun:test";
 import { SamsEventType } from "sams-provider-events";
 import { contractPayloadFixtures } from "../../packages/sams-provider-events/src/contract-fixtures";
 import { EventBridgePublisher } from "./eventbridge-publisher";
@@ -6,7 +6,7 @@ import { createEventEnvelope } from "./envelope";
 
 describe("EventBridgePublisher", () => {
   it("includes clubUuids routing metadata in PutEvents detail", async () => {
-    const send = vi.fn().mockResolvedValue({ FailedEntryCount: 0 });
+    const send = mock().mockResolvedValue({ FailedEntryCount: 0 });
     const client = { send } as never;
     const publisher = new EventBridgePublisher(client, "sams-provider");
     const event = createEventEnvelope({
@@ -28,7 +28,7 @@ describe("EventBridgePublisher", () => {
   });
 
   it("omits clubUuids for operational events", async () => {
-    const send = vi.fn().mockResolvedValue({ FailedEntryCount: 0 });
+    const send = mock().mockResolvedValue({ FailedEntryCount: 0 });
     const client = { send } as never;
     const publisher = new EventBridgePublisher(client, "sams-provider");
     const event = createEventEnvelope({

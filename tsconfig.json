@@ -22,7 +22,7 @@
       "sams-provider-events": ["./packages/sams-provider-events/src/index.ts"]
     },
     "noFallthroughCasesInSwitch": true,
-    "types": ["node"]
+    "types": ["bun"]
   },
   "include": ["**/*.ts", ".agents/**/*.ts"],
   "exclude": ["node_modules", "cdk.out", "packages/sams-provider-events/dist"]
